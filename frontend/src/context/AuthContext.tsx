@@ -45,6 +45,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     loadStoredAuth();
   }, []);
 
+  // Monitor for invalid token errors
+  useEffect(() => {
+    const checkTokenValidity = async () => {
+      if (isAuthenticated && token) {
+        // You could add a token validation check here if needed
+        // For now, we rely on API calls to detect invalid tokens
+      }
+    };
+    checkTokenValidity();
+  }, [isAuthenticated, token]);
+
   // Log authentication state changes
   useEffect(() => {
     console.log('🔐 AuthContext: isAuthenticated changed to:', isAuthenticated);
@@ -136,12 +147,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const logout = async () => {
     try {
+      console.log('🚪 Logging out user...');
       await AsyncStorage.removeItem('token');
       await AsyncStorage.removeItem('user');
       
       setToken(null);
       setUser(null);
       setIsAuthenticated(false);
+      console.log('✅ Logout successful - redirecting to login');
     } catch (error) {
       console.error('Error during logout:', error);
     }

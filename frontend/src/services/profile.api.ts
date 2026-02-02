@@ -1,4 +1,5 @@
 // Profile API service
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAuthHeader, getApiUrl } from './api';
 
 export interface Experience {
@@ -66,6 +67,13 @@ export const profileApi = {
 
       if (!response.ok) {
         const error = await response.json();
+        if (response.status === 401) {
+          // Token is invalid/expired - clear auth and force re-login
+          await AsyncStorage.removeItem('token');
+          await AsyncStorage.removeItem('user');
+          console.error('🚫 Token expired - please log in again');
+          throw new Error('Session expired. Please log in again.');
+        }
         console.error('❌ Get profile error:', error);
         throw new Error(error.error || 'Failed to fetch profile');
       }

@@ -122,12 +122,14 @@ const CreatePostScreen: React.FC<CreatePostScreenProps> = ({ navigation, route }
         );
         Alert.alert('Success', 'Story created successfully!');
       } else if (communityId) {
-        // Create community post
-        const mediaUrls = mediaFiles.map(file => ({
-          url: file.uri,
-          type: file.type
-        }));
-        await postsApi.createCommunityPost(communityId, caption, mediaUrls.length > 0 ? mediaUrls : undefined);
+        // Create community post with media upload
+        if (mediaFiles.length > 0) {
+          // Use createPostWithMedia which handles Cloudinary upload
+          await postsApi.createPostWithMedia(caption, mediaFiles, undefined, communityId);
+        } else {
+          // Create text-only community post
+          await postsApi.createPost({ caption, communityId });
+        }
         Alert.alert('Success', 'Community post created successfully!');
         if (onPostCreated) {
           onPostCreated();

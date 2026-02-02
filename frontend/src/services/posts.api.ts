@@ -79,7 +79,8 @@ export const postsApi = {
   createPostWithMedia: async (
     caption: string,
     mediaFiles: { uri: string; type: 'image' | 'video'; name: string }[],
-    eventId?: string
+    eventId?: string,
+    communityId?: string
   ): Promise<Post> => {
     try {
       const apiUrl = await getApiUrl();
@@ -88,6 +89,7 @@ export const postsApi = {
       const formData = new FormData();
       formData.append('caption', caption);
       if (eventId) formData.append('eventId', eventId);
+      if (communityId) formData.append('communityId', communityId);
 
       // Add media files
       mediaFiles.forEach((file, index) => {
@@ -167,6 +169,13 @@ export const postsApi = {
       const result = await response.json();
 
       if (!response.ok) {
+        if (response.status === 401) {
+          // Token is invalid/expired - clear auth and force re-login
+          await AsyncStorage.removeItem('token');
+          await AsyncStorage.removeItem('user');
+          console.error('🚫 Token expired - please log in again');
+          throw new Error('Session expired. Please log in again.');
+        }
         throw new Error(result.error || 'Failed to fetch feed');
       }
 

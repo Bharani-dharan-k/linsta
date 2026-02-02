@@ -32,7 +32,7 @@ interface HomeScreenProps {
 }
 
 const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [activeReelId, setActiveReelId] = useState<string | null>(null);
   const [showStoryViewer, setShowStoryViewer] = useState(false);
   const [selectedStoryIndex, setSelectedStoryIndex] = useState(0);
@@ -60,8 +60,12 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         const profileData = await profileApi.getProfile(user.id);
         setUserProfileImage(profileData.profile?.profileImageUrl || null);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ Failed to fetch user profile:', error);
+      // If session expired, logout user
+      if (error.message?.includes('Session expired')) {
+        await logout();
+      }
     }
   };
 
@@ -71,9 +75,16 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       const fetchedPosts = await postsApi.getFeed(20, 0);
       setPosts(fetchedPosts);
       console.log('✅ Posts loaded:', fetchedPosts.length);
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ Failed to fetch posts:', error);
-      // Use mock data as fallback
+      // If session expired, logout user
+      if (error.message?.includes('Session expired')) {
+        Alert.alert(
+          'Session Expired',
+          'Your session has expired. Please log in again.',
+          [{ text: 'OK', onPress: () => logout() }]
+        );
+      }
       setPosts([]);
     } finally {
       setLoading(false);
@@ -86,9 +97,12 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       const fetchedStories = await storiesApi.getStories();
       setStories(fetchedStories);
       console.log('✅ Stories loaded:', fetchedStories.length);
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ Failed to fetch stories:', error);
-      // Use mock data as fallback on error
+      // If session expired, logout user
+      if (error.message?.includes('Session expired')) {
+        await logout();
+      }
       setStories([]);
     } finally {
       setLoadingStories(false);

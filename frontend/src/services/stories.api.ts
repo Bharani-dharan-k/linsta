@@ -65,6 +65,13 @@ export const storiesApi = {
 
       if (!response.ok) {
         const error = await response.json();
+        if (response.status === 401) {
+          // Token is invalid/expired - clear auth and force re-login
+          await AsyncStorage.removeItem('token');
+          await AsyncStorage.removeItem('user');
+          console.error('🚫 Token expired - please log in again');
+          throw new Error('Session expired. Please log in again.');
+        }
         console.error('❌ Get stories error:', error);
         throw new Error(error.error || 'Failed to fetch stories');
       }
