@@ -242,6 +242,15 @@ const JobsHomeScreen: React.FC<Props> = ({ navigation }) => {
 
                 <View style={styles.bottomSpacing} />
             </ScrollView>
+
+            {/* Floating Action Button */}
+            <TouchableOpacity
+                style={[styles.fab, { backgroundColor: colors.primary }]}
+                onPress={() => navigation?.navigate?.('CreateJob')}
+                activeOpacity={0.8}
+            >
+                <Ionicons name="add" size={28} color="#FFFFFF" />
+            </TouchableOpacity>
         </View>
     );
 };
@@ -492,6 +501,21 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         fontSize: 15,
         fontWeight: '600',
+    },
+    fab: {
+        position: 'absolute',
+        bottom: 20,
+        right: 20,
+        width: 60,
+        height: 60,
+        borderRadius: 30,
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+        elevation: 8,
     },
     bottomSpacing: {
         height: 40,

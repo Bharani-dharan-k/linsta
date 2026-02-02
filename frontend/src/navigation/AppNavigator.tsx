@@ -51,6 +51,7 @@ import JobDetailScreen from '../pages/jobs/JobDetailScreen';
 import InterviewPrepScreen from '../pages/jobs/InterviewPrepScreen';
 import ApplicationsScreen from '../pages/jobs/ApplicationsScreen';
 import CompanyDetailScreen from '../pages/jobs/CompanyDetailScreen';
+import CreateJobScreen from '../pages/jobs/CreateJobScreen';
 import { UserProvider, useUser } from '../context/UserContext';
 import { useAuth } from '../context/AuthContext';
 import { UserStatus } from '../types/userTypes';
@@ -105,7 +106,8 @@ type Screen =
   | 'JobDetail'
   | 'InterviewPrep'
   | 'Applications'
-  | 'CompanyDetail';
+  | 'CompanyDetail'
+  | 'CreateJob';
 
 type NavEntry = {
   screen: Screen;
@@ -370,6 +372,8 @@ const AppNavigatorInner = () => {
         return <ApplicationsScreen navigation={navigation} />;
       case 'CompanyDetail':
         return <CompanyDetailScreen navigation={navigation} route={{ params: navState.currentParams }} />;
+      case 'CreateJob':
+        return <CreateJobScreen navigation={navigation} />;
       default:
         return <HomeScreen navigation={navigation} />;
     }
