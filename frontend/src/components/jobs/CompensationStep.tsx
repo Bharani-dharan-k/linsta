@@ -1,4 +1,4 @@
-/**
+﻿/**
  * CompensationStep Component
  * Step 4: Collect compensation and benefits information
  */

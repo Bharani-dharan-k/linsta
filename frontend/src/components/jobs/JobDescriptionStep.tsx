@@ -1,4 +1,4 @@
-/**
+﻿/**
  * JobDescriptionStep Component
  * Step 2: Collect job description details
  */
@@ -163,7 +163,7 @@ const JobDescriptionStep: React.FC<Props> = ({ formData, onUpdate, errors }) => 
                             style={[styles.listItem, { backgroundColor: colors.surface }]}
                         >
                             <Text style={[styles.listItemText, { color: colors.text }]}>
-                                • {resp}
+                                ΓÇó {resp}
                             </Text>
                             <TouchableOpacity onPress={() => removeResponsibility(index)}>
                                 <Ionicons name="close-circle" size={20} color="#EF4444" />

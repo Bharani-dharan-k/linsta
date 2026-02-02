@@ -1,4 +1,4 @@
-/**
+﻿/**
  * HiringDetailsStep Component
  * Step 5: Collect hiring details
  */

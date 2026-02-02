@@ -1,4 +1,4 @@
-/**
+﻿/**
  * RequirementsStep Component
  * Step 3: Collect candidate requirements
  */

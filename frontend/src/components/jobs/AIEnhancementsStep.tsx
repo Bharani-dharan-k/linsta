@@ -1,4 +1,4 @@
-/**
+﻿/**
  * AIEnhancementsStep Component
  * Step 7: Show AI suggestions and job preview
  */
@@ -116,7 +116,7 @@ const AIEnhancementsStep: React.FC<Props> = ({ formData, onUpdate }) => {
                     )}
                     {scamDetection.riskLevel === 'low' && scamDetection.warnings.length === 0 && (
                         <Text style={[styles.scamSuccess, { color: '#10B981' }]}>
-                            ✓ No suspicious patterns detected
+                            Γ£ô No suspicious patterns detected
                         </Text>
                     )}
                 </View>

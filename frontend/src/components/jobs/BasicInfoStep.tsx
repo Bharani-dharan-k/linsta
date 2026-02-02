@@ -1,4 +1,4 @@
-/**
+﻿/**
  * BasicInfoStep Component
  * Step 1: Collect basic job information
  */

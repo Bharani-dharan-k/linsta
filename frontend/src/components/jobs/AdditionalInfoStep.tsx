@@ -1,4 +1,4 @@
-/**
+﻿/**
  * AdditionalInfoStep Component
  * Step 6: Collect additional company and job information
  */
