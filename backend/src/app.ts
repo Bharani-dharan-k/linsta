@@ -12,6 +12,7 @@ import chatRoutes from "./modules/chat/chat.routes";
 import analyticsRoutes from "./modules/analytics/analytics.routes";
 import networkRoutes from "./modules/network/network.routes";
 import jobsRoutes from "./modules/jobs/jobs.routes";
+import resumeRoutes from "./modules/resumes/resume.routes";
 
 const app: Express = express();
 
@@ -31,5 +32,6 @@ app.use("/api/chat", chatRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/network", networkRoutes);
 app.use("/api/jobs", jobsRoutes);
+app.use("/api/resumes", resumeRoutes);
 
 export default app;

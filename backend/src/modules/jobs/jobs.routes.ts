@@ -20,4 +20,9 @@ router.get('/applications/my-applications', authMiddleware, jobsController.getUs
 router.get('/:jobId/applications', authMiddleware, jobsController.getJobApplications.bind(jobsController));
 router.put('/applications/:applicationId/status', authMiddleware, jobsController.updateApplicationStatus.bind(jobsController));
 
+// Saved jobs routes
+router.post('/:jobId/save', authMiddleware, jobsController.saveJob.bind(jobsController));
+router.delete('/:jobId/save', authMiddleware, jobsController.unsaveJob.bind(jobsController));
+router.get('/saved/my-saved-jobs', authMiddleware, jobsController.getSavedJobs.bind(jobsController));
+
 export default router;

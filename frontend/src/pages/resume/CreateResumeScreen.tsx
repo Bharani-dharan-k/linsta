@@ -13,6 +13,7 @@ import {
     TextInput,
     Alert,
     Modal,
+    ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -20,6 +21,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { Experience, Education } from '../../types/resume.types';
 import { ExperienceForm, EducationForm, ExperienceCard, EducationCard } from '../../components/resume/ResumeFormComponents';
 import { downloadResumePDF } from '../../utils/resumeUtils';
+import * as resumeApi from '../../services/resume.api';
 
 interface Props {
     navigation?: any;
@@ -30,6 +32,7 @@ type Step = 'personal' | 'experience' | 'education' | 'skills' | 'template' | 'r
 const CreateResumeScreen: React.FC<Props> = ({ navigation }) => {
     const { colors } = useTheme();
     const [currentStep, setCurrentStep] = useState<Step>('personal');
+    const [saving, setSaving] = useState(false);
     const [resumeData, setResumeData] = useState<any>({
         title: '',
         personalInfo: {
@@ -81,27 +84,98 @@ const CreateResumeScreen: React.FC<Props> = ({ navigation }) => {
     };
 
     const handleSave = async () => {
-        Alert.alert(
-            'Resume Created!',
-            'Your resume has been created successfully.',
-            [
-                {
-                    text: 'Download PDF',
-                    onPress: async () => {
-                        const success = await downloadResumePDF(resumeData, resumeData.template);
-                        if (success) {
-                            Alert.alert('Success', 'Resume downloaded successfully!');
-                        } else {
-                            Alert.alert('Error', 'Failed to download resume');
-                        }
+        try {
+            setSaving(true);
+
+            // Validate required fields
+            if (!resumeData.title || resumeData.title.trim() === '') {
+                Alert.alert('Error', 'Please enter a resume title');
+                setSaving(false);
+                return;
+            }
+
+            if (!resumeData.personalInfo?.name || resumeData.personalInfo.name.trim() === '') {
+                Alert.alert('Error', 'Please enter your full name');
+                setSaving(false);
+                return;
+            }
+
+            if (!resumeData.personalInfo?.email || resumeData.personalInfo.email.trim() === '') {
+                Alert.alert('Error', 'Please enter your email');
+                setSaving(false);
+                return;
+            }
+
+            // Prepare data for API
+            const resumePayload = {
+                title: resumeData.title,
+                personalInfo: {
+                    fullName: resumeData.personalInfo.name,
+                    email: resumeData.personalInfo.email,
+                    phone: resumeData.personalInfo.phone || '',
+                    location: resumeData.personalInfo.location || '',
+                    linkedin: resumeData.personalInfo.linkedin || '',
+                    portfolio: resumeData.personalInfo.portfolio || '',
+                },
+                summary: resumeData.personalInfo.summary || '',
+                experience: resumeData.experience.map((exp: Experience) => ({
+                    company: exp.company,
+                    position: exp.role,
+                    location: exp.location,
+                    startDate: exp.startDate,
+                    endDate: exp.endDate,
+                    current: exp.current,
+                    description: exp.description?.join('\n') || '',
+                    achievements: exp.achievements || []
+                })),
+                education: resumeData.education.map((edu: Education) => ({
+                    institution: edu.institution,
+                    degree: edu.degree,
+                    field: edu.field,
+                    location: edu.location,
+                    startDate: edu.startDate,
+                    endDate: edu.endDate,
+                    current: edu.current,
+                    gpa: edu.gpa
+                })),
+                skills: resumeData.skills,
+                isPublic: false
+            };
+
+            console.log('💾 Saving resume:', resumePayload);
+
+            // Save to backend
+            const savedResume = await resumeApi.createResume(resumePayload);
+            
+            console.log('✅ Resume saved successfully:', savedResume._id);
+
+            setSaving(false);
+
+            Alert.alert(
+                'Resume Created!',
+                'Your resume has been created successfully.',
+                [
+                    {
+                        text: 'Download PDF',
+                        onPress: async () => {
+                            const success = await downloadResumePDF(resumeData, resumeData.template);
+                            if (success) {
+                                Alert.alert('Success', 'Resume downloaded successfully!');
+                            }
+                            navigation?.navigate?.('ResumeBuilder');
+                        },
                     },
-                },
-                {
-                    text: 'View Resume',
-                    onPress: () => navigation?.navigate?.('ResumeBuilder'),
-                },
-            ]
-        );
+                    {
+                        text: 'View Resume',
+                        onPress: () => navigation?.navigate?.('ResumeBuilder'),
+                    },
+                ]
+            );
+        } catch (error: any) {
+            console.error('❌ Failed to save resume:', error);
+            setSaving(false);
+            Alert.alert('Error', error.message || 'Failed to save resume. Please try again.');
+        }
     };
 
     // Experience handlers
@@ -678,13 +752,29 @@ const CreateResumeScreen: React.FC<Props> = ({ navigation }) => {
                     </TouchableOpacity>
                 )}
                 <TouchableOpacity
-                    style={[styles.primaryButton, { backgroundColor: colors.primary }]}
+                    style={[
+                        styles.primaryButton, 
+                        { backgroundColor: colors.primary },
+                        saving && styles.buttonDisabled
+                    ]}
                     onPress={handleNext}
+                    disabled={saving}
                 >
-                    <Text style={styles.primaryButtonText}>
-                        {currentStepIndex === steps.length - 1 ? 'Create Resume' : 'Next'}
-                    </Text>
-                    <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+                    {saving ? (
+                        <>
+                            <ActivityIndicator size="small" color="#FFFFFF" />
+                            <Text style={[styles.primaryButtonText, { marginLeft: 8 }]}>
+                                Saving...
+                            </Text>
+                        </>
+                    ) : (
+                        <>
+                            <Text style={styles.primaryButtonText}>
+                                {currentStepIndex === steps.length - 1 ? 'Create Resume' : 'Next'}
+                            </Text>
+                            <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+                        </>
+                    )}
                 </TouchableOpacity>
             </View>
 
@@ -1000,6 +1090,9 @@ const styles = StyleSheet.create({
         gap: 8,
         paddingVertical: 14,
         borderRadius: 12,
+    },
+    buttonDisabled: {
+        opacity: 0.6,
     },
     primaryButtonText: {
         fontSize: 15,

@@ -274,7 +274,7 @@ export const NetworkScreen: React.FC<NetworkScreenProps> = ({ navigation }) => {
             {jobs.length > 0 ? (
               jobs.map(job => (
                 <JobCard
-                  key={job.id}
+                  key={(job as any)._id || job.id}
                   job={job}
                   onApply={handleApplyJob}
                   onPress={handleJobPress}

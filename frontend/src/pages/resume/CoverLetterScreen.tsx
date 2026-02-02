@@ -16,6 +16,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import * as Clipboard from 'expo-clipboard';
 
 interface Props {
     navigation?: any;
@@ -57,12 +60,50 @@ Best regards,
         }, 2000);
     };
 
-    const handleCopy = () => {
-        Alert.alert('Copied!', 'Cover letter copied to clipboard');
+    const handleCopy = async () => {
+        if (!generatedLetter) {
+            Alert.alert('No Content', 'Please generate a cover letter first');
+            return;
+        }
+        
+        try {
+            await Clipboard.setStringAsync(generatedLetter);
+            Alert.alert('Copied!', 'Cover letter copied to clipboard');
+        } catch (error) {
+            Alert.alert('Error', 'Failed to copy to clipboard');
+        }
     };
 
-    const handleSave = () => {
-        Alert.alert('Saved!', 'Cover letter saved successfully');
+    const handleSave = async () => {
+        if (!generatedLetter) {
+            Alert.alert('No Content', 'Please generate a cover letter first');
+            return;
+        }
+
+        try {
+            // Create filename
+            const filename = `CoverLetter_${companyName.replace(/\s+/g, '_')}_${Date.now()}.txt`;
+            const fileUri = FileSystem.documentDirectory + filename;
+
+            // Save to file
+            await FileSystem.writeAsStringAsync(fileUri, generatedLetter);
+
+            // Check if sharing is available
+            const isAvailable = await Sharing.isAvailableAsync();
+            
+            if (isAvailable) {
+                await Sharing.shareAsync(fileUri, {
+                    mimeType: 'text/plain',
+                    dialogTitle: 'Export Cover Letter',
+                });
+                Alert.alert('Success', 'Cover letter exported successfully!');
+            } else {
+                Alert.alert('Saved', `Cover letter saved to: ${filename}`);
+            }
+        } catch (error: any) {
+            console.error('Export error:', error);
+            Alert.alert('Error', 'Failed to export cover letter. Try copying to clipboard instead.');
+        }
     };
 
     return (

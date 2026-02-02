@@ -232,7 +232,14 @@ const PostCard: React.FC<PostCardProps> = ({ post, onLikeUpdated, onPostDeleted 
       {isBackendPost && (post as BackendPost).media && (post as BackendPost).media!.length > 0 && (
         <View style={styles.mediaContainer}>
           {(post as BackendPost).media!.map((mediaItem, index) => {
+            // Skip local file URIs (only show http/https URLs)
+            const isValidUrl = mediaItem.mediaUrl.startsWith('http://') || mediaItem.mediaUrl.startsWith('https://');
+            
             if (mediaItem.mediaType === 'image') {
+              if (!isValidUrl) {
+                console.warn('⚠️ Skipping invalid image URL:', mediaItem.mediaUrl);
+                return null;
+              }
               return (
                 <Image
                   key={mediaItem._id}
@@ -248,6 +255,10 @@ const PostCard: React.FC<PostCardProps> = ({ post, onLikeUpdated, onPostDeleted 
                 />
               );
             } else if (mediaItem.mediaType === 'video') {
+              if (!isValidUrl) {
+                console.warn('⚠️ Skipping invalid video URL:', mediaItem.mediaUrl);
+                return null;
+              }
               return (
                 <View key={mediaItem._id} style={styles.videoWrapper}>
                   <Video

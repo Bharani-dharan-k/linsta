@@ -63,7 +63,7 @@ export const JobCard: React.FC<JobCardProps> = ({ job, onApply, onPress }) => {
           style={styles.applyButton}
           onPress={(e) => {
             e.stopPropagation();
-            onApply(job.id);
+            onApply((job as any)._id || job.id);
           }}
         >
           <Text style={styles.applyButtonText}>Apply</Text>

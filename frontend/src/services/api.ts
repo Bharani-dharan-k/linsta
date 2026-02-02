@@ -19,7 +19,8 @@ const getCommonUrls = (): string[] => {
   const urls = [
     'http://localhost:5000',        // Localhost/iOS simulator (PRIORITY)
     'http://127.0.0.1:5000',        // Localhost IP
-    'http://192.168.29.219:5000',   // Your PC's Current Wi-Fi IP (PRIMARY) ⭐
+    'http://10.123.111.61:5000',    // Your PC's Current Wi-Fi IP (PRIMARY) ⭐
+    'http://192.168.29.219:5000',   // Your PC's Previous Wi-Fi IP
     'http://10.1.34.225:5000',      // Your PC's Previous Wi-Fi IP
     'http://10.90.116.188:5000',    // Your PC's Previous Wi-Fi IP
     'http://192.168.43.114:5000',   // Alternative Wi-Fi IP

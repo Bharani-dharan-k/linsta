@@ -3,18 +3,21 @@
  * Track all job applications with status timeline
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
     StyleSheet,
     ScrollView,
     TouchableOpacity,
+    ActivityIndicator,
+    RefreshControl,
+    Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
-import { getMockApplications } from '../../data/mockJobs';
+import { jobsApi } from '../../services/jobs.api';
 import { getApplicationStatusColor } from '../../utils/jobUtils';
 import { ApplicationStatus } from '../../types/job.types';
 
@@ -24,35 +27,59 @@ interface Props {
 
 const ApplicationsScreen: React.FC<Props> = ({ navigation }) => {
     const { colors } = useTheme();
-    const applications = getMockApplications();
-    const [filter, setFilter] = useState<ApplicationStatus | 'all'>('all');
+    const [applications, setApplications] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [filter, setFilter] = useState<string>('all');
 
-    const statusFilters: { id: ApplicationStatus | 'all'; label: string; count: number }[] = [
+    useEffect(() => {
+        loadApplications();
+    }, []);
+
+    const loadApplications = async () => {
+        try {
+            setLoading(true);
+            const response = await jobsApi.getUserApplications(1, 100);
+            setApplications(response.applications);
+        } catch (error: any) {
+            console.error('Failed to load applications:', error);
+            Alert.alert('Error', error.message || 'Failed to load applications');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleRefresh = async () => {
+        setRefreshing(true);
+        await loadApplications();
+        setRefreshing(false);
+    };
+
+    const statusFilters: { id: string; label: string; count: number }[] = [
         { id: 'all', label: 'All', count: applications.length },
-        { id: 'submitted', label: 'Submitted', count: applications.filter(a => a.status === 'submitted').length },
-        { id: 'in-review', label: 'In Review', count: applications.filter(a => a.status === 'in-review').length },
-        { id: 'interview', label: 'Interview', count: applications.filter(a => a.status === 'interview').length },
-        { id: 'offer', label: 'Offer', count: applications.filter(a => a.status === 'offer').length },
+        { id: 'pending', label: 'Pending', count: applications.filter(a => a.status === 'pending').length },
+        { id: 'reviewed', label: 'Reviewed', count: applications.filter(a => a.status === 'reviewed').length },
+        { id: 'shortlisted', label: 'Shortlisted', count: applications.filter(a => a.status === 'shortlisted').length },
+        { id: 'rejected', label: 'Rejected', count: applications.filter(a => a.status === 'rejected').length },
     ];
 
     const filteredApplications = filter === 'all'
         ? applications
         : applications.filter(app => app.status === filter);
 
-    const getStatusIcon = (status: ApplicationStatus) => {
+    const getStatusIcon = (status: string) => {
         switch (status) {
-            case 'submitted': return 'send';
-            case 'in-review': return 'eye';
-            case 'interview': return 'people';
-            case 'offer': return 'gift';
+            case 'pending': return 'time';
+            case 'reviewed': return 'eye';
+            case 'shortlisted': return 'star';
             case 'rejected': return 'close-circle';
             case 'accepted': return 'checkmark-circle';
             default: return 'document';
         }
     };
 
-    const getStatusLabel = (status: ApplicationStatus) => {
-        return status.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+    const getStatusLabel = (status: string) => {
+        return status.charAt(0).toUpperCase() + status.slice(1);
     };
 
     const formatDate = (dateString: string) => {
@@ -153,134 +180,94 @@ const ApplicationsScreen: React.FC<Props> = ({ navigation }) => {
                 ))}
             </ScrollView>
 
-            <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-                {filteredApplications.map((application) => (
-                    <TouchableOpacity
-                        key={application.id}
-                        style={[styles.applicationCard, { backgroundColor: colors.surface }]}
-                        activeOpacity={0.7}
-                        onPress={() => navigation?.navigate?.('JobDetail', { job: application.job })}
-                    >
-                        {/* Header */}
-                        <View style={styles.cardHeader}>
-                            <View style={styles.companyLogo}>
-                                <Ionicons name="business" size={24} color={colors.primary} />
-                            </View>
-                            <View style={styles.cardInfo}>
-                                <Text style={[styles.jobTitle, { color: colors.text }]}>
-                                    {application.job.title}
-                                </Text>
-                                <Text style={[styles.companyName, { color: colors.textSecondary }]}>
-                                    {application.job.company.name}
-                                </Text>
-                            </View>
-                            <View
-                                style={[
-                                    styles.statusBadge,
-                                    { backgroundColor: getApplicationStatusColor(application.status) + '20' },
-                                ]}
-                            >
-                                <Ionicons
-                                    name={getStatusIcon(application.status)}
-                                    size={14}
-                                    color={getApplicationStatusColor(application.status)}
-                                />
-                            </View>
-                        </View>
-
-                        {/* Status */}
-                        <View style={styles.statusSection}>
-                            <Text style={[styles.statusLabel, { color: colors.textSecondary }]}>Status:</Text>
-                            <Text
-                                style={[
-                                    styles.statusText,
-                                    { color: getApplicationStatusColor(application.status) },
-                                ]}
-                            >
-                                {getStatusLabel(application.status)}
-                            </Text>
-                        </View>
-
-                        {/* Timeline */}
-                        <View style={styles.timeline}>
-                            {application.timeline.slice(0, 3).map((event, index) => (
-                                <View key={event.id} style={styles.timelineItem}>
-                                    <View
-                                        style={[
-                                            styles.timelineDot,
-                                            {
-                                                backgroundColor:
-                                                    index === 0
-                                                        ? getApplicationStatusColor(application.status)
-                                                        : colors.border,
-                                            },
-                                        ]}
-                                    />
-                                    {index < application.timeline.length - 1 && (
-                                        <View style={[styles.timelineLine, { backgroundColor: colors.border }]} />
-                                    )}
-                                    <View style={styles.timelineContent}>
-                                        <Text style={[styles.timelineStatus, { color: colors.text }]}>
-                                            {getStatusLabel(event.status)}
-                                        </Text>
-                                        <Text style={[styles.timelineDate, { color: colors.textSecondary }]}>
-                                            {formatDate(event.date)}
-                                        </Text>
-                                    </View>
-                                </View>
-                            ))}
-                        </View>
-
-                        {/* Interview Details */}
-                        {application.interviewDetails && !application.interviewDetails.completed && (
-                            <View style={[styles.interviewAlert, { backgroundColor: '#8B5CF620' }]}>
-                                <Ionicons name="calendar" size={20} color="#8B5CF6" />
-                                <View style={styles.interviewInfo}>
-                                    <Text style={[styles.interviewTitle, { color: colors.text }]}>
-                                        Interview Scheduled
-                                    </Text>
-                                    <Text style={[styles.interviewDate, { color: colors.textSecondary }]}>
-                                        {new Date(application.interviewDetails.scheduledDate!).toLocaleDateString('en-US', {
-                                            month: 'short',
-                                            day: 'numeric',
-                                            hour: 'numeric',
-                                            minute: '2-digit',
-                                        })}
-                                    </Text>
-                                </View>
-                                <TouchableOpacity
-                                    style={styles.prepButton}
-                                    onPress={() => navigation?.navigate?.('InterviewPrep', { jobId: application.jobId })}
-                                >
-                                    <Text style={styles.prepButtonText}>Prep</Text>
-                                </TouchableOpacity>
-                            </View>
-                        )}
-
-                        {/* Actions */}
-                        <View style={styles.cardActions}>
-                            <Text style={[styles.appliedDate, { color: colors.textSecondary }]}>
-                                Applied {formatDate(application.appliedDate)}
-                            </Text>
-                            <TouchableOpacity>
-                                <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
-                            </TouchableOpacity>
-                        </View>
-                    </TouchableOpacity>
-                ))}
-
-                {filteredApplications.length === 0 && (
-                    <View style={styles.emptyState}>
-                        <Ionicons name="document-text-outline" size={64} color={colors.textSecondary} />
-                        <Text style={[styles.emptyTitle, { color: colors.text }]}>No Applications</Text>
-                        <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                            {filter === 'all'
-                                ? 'Start applying to jobs to track them here'
-                                : `No applications in ${getStatusLabel(filter as ApplicationStatus)} status`}
+            <ScrollView 
+                style={styles.scrollView} 
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                    <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+                }
+            >
+                {loading ? (
+                    <View style={styles.loadingContainer}>
+                        <ActivityIndicator size="large" color={colors.primary} />
+                        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+                            Loading applications...
                         </Text>
                     </View>
-                )}
+                ) : filteredApplications.length === 0 ? (
+                    <View style={styles.emptyContainer}>
+                        <Ionicons name="folder-open-outline" size={64} color={colors.textSecondary} />
+                        <Text style={[styles.emptyText, { color: colors.text }]}>
+                            No applications found
+                        </Text>
+                        <Text style={[styles.emptySubtext, { color: colors.textSecondary }]}>
+                            {filter === 'all' 
+                                ? 'Start applying to jobs to see them here' 
+                                : `No ${filter} applications`}
+                        </Text>
+                    </View>
+                ) : (
+                    filteredApplications.map((application) => {
+                        const job = typeof application.job === 'string' ? null : application.job;
+                        
+                        return (
+                            <TouchableOpacity
+                                key={application._id}
+                                style={[styles.applicationCard, { backgroundColor: colors.surface }]}
+                                activeOpacity={0.7}
+                                onPress={() => job && navigation?.navigate?.('JobDetail', { job })}
+                            >
+                                {/* Header */}
+                                <View style={styles.cardHeader}>
+                                    <View style={styles.companyLogo}>
+                                        <Ionicons name="business" size={24} color={colors.primary} />
+                                    </View>
+                                    <View style={styles.cardInfo}>
+                                        <Text style={[styles.jobTitle, { color: colors.text }]}>
+                                            {job?.title || 'Job Title'}
+                                        </Text>
+                                        <Text style={[styles.companyName, { color: colors.textSecondary }]}>
+                                            {job?.company || 'Company'}
+                                        </Text>
+                                    </View>
+                                    <View
+                                        style={[
+                                            styles.statusBadge,
+                                            { backgroundColor: getApplicationStatusColor(application.status) + '20' },
+                                        ]}
+                                    >
+                                        <Ionicons
+                                            name={getStatusIcon(application.status)}
+                                            size={14}
+                                            color={getApplicationStatusColor(application.status)}
+                                        />
+                                    </View>
+                                </View>
 
+                                {/* Status */}
+                                <View style={styles.statusSection}>
+                                    <Text style={[styles.statusLabel, { color: colors.textSecondary }]}>Status:</Text>
+                                    <Text
+                                        style={[
+                                            styles.statusText,
+                                            { color: getApplicationStatusColor(application.status) },
+                                        ]}
+                                    >
+                                        {getStatusLabel(application.status)}
+                                    </Text>
+                                </View>
+
+                                {/* Applied Date */}
+                                <View style={styles.dateSection}>
+                                    <Ionicons name="calendar-outline" size={14} color={colors.textSecondary} />
+                                    <Text style={[styles.dateText, { color: colors.textSecondary }]}>
+                                        Applied {formatDate(application.appliedDate || application.createdAt)}
+                                    </Text>
+                                </View>
+                            </TouchableOpacity>
+                        );
+                    })
+                )}
                 <View style={styles.bottomSpacing} />
             </ScrollView>
         </View>
@@ -503,6 +490,40 @@ const styles = StyleSheet.create({
     appliedDate: {
         fontSize: 13,
     },
+    loadingContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingVertical: 60,
+    },
+    loadingText: {
+        marginTop: 16,
+        fontSize: 14,
+    },
+    emptyContainer: {
+        alignItems: 'center',
+        paddingVertical: 60,
+        paddingHorizontal: 40,
+    },
+    emptyText: {
+        fontSize: 18,
+        fontWeight: '600',
+        marginTop: 16,
+        marginBottom: 8,
+    },
+    emptySubtext: {
+        fontSize: 14,
+        textAlign: 'center',
+    },
+    dateSection: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginTop: 8,
+    },
+    dateText: {
+        fontSize: 13,
+    },
     emptyState: {
         alignItems: 'center',
         paddingVertical: 60,
@@ -513,11 +534,6 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         marginTop: 16,
         marginBottom: 8,
-    },
-    emptyText: {
-        fontSize: 14,
-        textAlign: 'center',
-        lineHeight: 22,
     },
     bottomSpacing: {
         height: 40,

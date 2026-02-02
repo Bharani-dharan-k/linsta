@@ -363,7 +363,7 @@ export const saveDraftJob = (
     return draft;
 };
 
-// Publish job (mock implementation)
+// Publish job to backend
 export const publishJob = async (
     formData: JobFormData
 ): Promise<JobPublishResult> => {
@@ -390,16 +390,90 @@ export const publishJob = async (
         };
     }
 
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    try {
+        // Call the backend API
+        const { jobsApi } = require('../services/jobs.api');
+        
+        // Transform formData to match backend schema
+        // Backend expects: { title, company, location, type, level, salary, description, requirements }
+        
+        // Format location as string
+        const locationStr = formData.location?.isRemote 
+            ? 'Remote'
+            : `${formData.location?.city || ''}, ${formData.location?.state || ''}, ${formData.location?.country || ''}`.trim();
+        
+        // Format salary as string
+        const salaryStr = formData.salary?.min && formData.salary?.max
+            ? `₹${(formData.salary.min / 100000).toFixed(0)}L - ₹${(formData.salary.max / 100000).toFixed(0)}L ${formData.salary.type || 'yearly'}`
+            : '';
+        
+        // Format requirements as array of strings
+        const requirementsArray: string[] = [];
+        
+        if (formData.education) {
+            requirementsArray.push(`Education: ${formData.education}`);
+        }
+        
+        if (formData.experience?.min !== undefined || formData.experience?.max !== undefined) {
+            requirementsArray.push(`Experience: ${formData.experience?.min || 0}-${formData.experience?.max || 0} years`);
+        }
+        
+        if (formData.skills && formData.skills.length > 0) {
+            requirementsArray.push(`Skills: ${formData.skills.join(', ')}`);
+        }
+        
+        if (formData.certifications && formData.certifications.length > 0) {
+            requirementsArray.push(`Certifications: ${formData.certifications.join(', ')}`);
+        }
+        
+        // Map jobType to backend format (capitalize first letter)
+        const mapJobType = (type: string): string => {
+            const typeMap: { [key: string]: string } = {
+                'full-time': 'Full-time',
+                'part-time': 'Part-time',
+                'contract': 'Contract',
+                'internship': 'Internship',
+            };
+            return typeMap[type.toLowerCase()] || 'Full-time';
+        };
+        
+        // Map experience level to backend format
+        const mapLevel = (level: string): string => {
+            const levelMap: { [key: string]: string } = {
+                'entry': 'Entry',
+                'mid': 'Mid',
+                'senior': 'Senior',
+                'lead': 'Lead',
+            };
+            return levelMap[level?.toLowerCase()] || 'Entry';
+        };
+        
+        const jobData = {
+            title: formData.title || '',
+            company: formData.companyName || '',
+            location: locationStr,
+            type: mapJobType(formData.jobType || 'full-time'),
+            level: mapLevel(formData.experience?.level || formData.experienceLevel || 'entry'),
+            salary: salaryStr,
+            description: formData.roleOverview || '',
+            requirements: requirementsArray,
+        };
 
-    const jobId = `job_${Date.now()}`;
+        const newJob = await jobsApi.createJob(jobData);
 
-    return {
-        success: true,
-        jobId,
-        message: 'Job posted successfully!',
-    };
+        return {
+            success: true,
+            jobId: newJob._id,
+            message: 'Job posted successfully!',
+        };
+    } catch (error: any) {
+        console.error('Error publishing job:', error);
+        return {
+            success: false,
+            message: error.message || 'Failed to publish job. Please try again.',
+            errors: [error.message],
+        };
+    }
 };
 
 // Helper function to validate URL

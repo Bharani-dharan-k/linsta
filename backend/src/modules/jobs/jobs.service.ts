@@ -1,5 +1,6 @@
 import Job, { IJob } from './job.model';
 import JobApplication, { IJobApplication } from './job-application.model';
+import SavedJob, { ISavedJob } from './saved-job.model';
 import mongoose from 'mongoose';
 
 export class JobsService {
@@ -263,6 +264,70 @@ export class JobsService {
 
     return {
       jobs: jobs as unknown as IJob[],
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  // Save job
+  async saveJob(jobId: string, userId: string): Promise<ISavedJob> {
+    if (!mongoose.Types.ObjectId.isValid(jobId)) {
+      throw new Error('Invalid job ID');
+    }
+
+    // Check if job exists
+    const job = await Job.findById(jobId);
+    if (!job) {
+      throw new Error('Job not found');
+    }
+
+    // Check if already saved
+    const existingSave = await SavedJob.findOne({ user: userId, job: jobId });
+    if (existingSave) {
+      return existingSave;
+    }
+
+    const savedJob = await SavedJob.create({
+      user: userId,
+      job: jobId,
+    });
+
+    return savedJob;
+  }
+
+  // Unsave job
+  async unsaveJob(jobId: string, userId: string): Promise<void> {
+    if (!mongoose.Types.ObjectId.isValid(jobId)) {
+      throw new Error('Invalid job ID');
+    }
+
+    const result = await SavedJob.findOneAndDelete({ user: userId, job: jobId });
+    if (!result) {
+      throw new Error('Saved job not found');
+    }
+  }
+
+  // Get saved jobs
+  async getSavedJobs(
+    userId: string,
+    page: number = 1,
+    limit: number = 20
+  ): Promise<{ savedJobs: any[]; total: number; page: number; totalPages: number }> {
+    const skip = (page - 1) * limit;
+
+    const [savedJobs, total] = await Promise.all([
+      SavedJob.find({ user: userId })
+        .populate('job')
+        .sort({ savedAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      SavedJob.countDocuments({ user: userId }),
+    ]);
+
+    return {
+      savedJobs,
       total,
       page,
       totalPages: Math.ceil(total / limit),

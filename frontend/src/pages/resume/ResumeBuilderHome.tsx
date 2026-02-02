@@ -3,19 +3,21 @@
  * Main screen for Resume Builder feature
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
     StyleSheet,
     ScrollView,
     TouchableOpacity,
+    ActivityIndicator,
+    Alert,
+    RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
-import { getMockResumes } from '../../data/mockResumes';
-import { Resume } from '../../types/resume.types';
+import * as resumeApi from '../../services/resume.api';
 
 interface Props {
     navigation?: any;
@@ -23,7 +25,73 @@ interface Props {
 
 const ResumeBuilderHome: React.FC<Props> = ({ navigation }) => {
     const { colors } = useTheme();
-    const resumes = getMockResumes();
+    const [resumes, setResumes] = useState<resumeApi.Resume[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+
+    useEffect(() => {
+        loadResumes();
+    }, []);
+
+    const loadResumes = async () => {
+        try {
+            setLoading(true);
+            const fetchedResumes = await resumeApi.getUserResumes();
+            setResumes(fetchedResumes);
+        } catch (error: any) {
+            console.error('❌ Failed to load resumes:', error);
+            Alert.alert('Error', error.message || 'Failed to load resumes');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleRefresh = async () => {
+        setRefreshing(true);
+        await loadResumes();
+        setRefreshing(false);
+    };
+
+    const handleDeleteResume = async (id: string) => {
+        Alert.alert(
+            'Delete Resume',
+            'Are you sure you want to delete this resume?',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await resumeApi.deleteResume(id);
+                            Alert.alert('Success', 'Resume deleted successfully');
+                            loadResumes();
+                        } catch (error: any) {
+                            console.error('❌ Failed to delete resume:', error);
+                            Alert.alert('Error', error.message || 'Failed to delete resume');
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
+    const calculateAiScore = (resume: resumeApi.Resume) => {
+        let score = 50; // Base score
+
+        // Add points for completeness
+        if (resume.personalInfo?.fullName) score += 5;
+        if (resume.personalInfo?.email) score += 5;
+        if (resume.personalInfo?.phone) score += 5;
+        if (resume.summary) score += 10;
+        if (resume.experience?.length > 0) score += 15;
+        if (resume.education?.length > 0) score += 10;
+        if (resume.skills?.length > 0) score += 10;
+        if (resume.projects && resume.projects.length > 0) score += 5;
+        if (resume.certifications && resume.certifications.length > 0) score += 5;
+
+        return Math.min(score, 100);
+    };
 
     const getScoreColor = (score: number) => {
         if (score >= 90) return '#10B981';
@@ -47,128 +115,184 @@ const ResumeBuilderHome: React.FC<Props> = ({ navigation }) => {
                         <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
                     </TouchableOpacity>
                     <Text style={styles.headerTitle}>Resume Builder</Text>
-                    <View style={styles.settingsButton} />
+                    <TouchableOpacity
+                        onPress={loadResumes}
+                        style={styles.settingsButton}
+                    >
+                        <Ionicons name="refresh" size={24} color="#FFFFFF" />
+                    </TouchableOpacity>
                 </View>
-
-
             </LinearGradient>
 
-            <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-                {/* Quick Actions */}
-                <View style={styles.section}>
-                    <Text style={[styles.sectionTitle, { color: colors.text }]}>Quick Actions</Text>
-                    <View style={styles.actionsGrid}>
-                        <TouchableOpacity
-                            style={[styles.actionCard, { backgroundColor: colors.surface }]}
-                            activeOpacity={0.7}
-                            onPress={() => navigation?.navigate?.('CoverLetter', { resume: resumes[0] })}
-                        >
-                            <View style={[styles.actionIcon, { backgroundColor: '#3B82F620' }]}>
-                                <Ionicons name="document-text" size={24} color="#3B82F6" />
-                            </View>
-                            <Text style={[styles.actionLabel, { color: colors.text }]}>Cover Letter</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={[styles.actionCard, { backgroundColor: colors.surface }]}
-                            activeOpacity={0.7}
-                            onPress={() => navigation?.navigate?.('CreateResume')}
-                        >
-                            <View style={[styles.actionIcon, { backgroundColor: '#10B98120' }]}>
-                                <Ionicons name="add-circle" size={24} color="#10B981" />
-                            </View>
-                            <Text style={[styles.actionLabel, { color: colors.text }]}>Create Resume</Text>
-                        </TouchableOpacity>
-                    </View>
+            {loading && resumes.length === 0 ? (
+                <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="large" color={colors.primary} />
+                    <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+                        Loading resumes...
+                    </Text>
                 </View>
-
-                {/* My Resumes */}
-                <View style={styles.section}>
-                    <View style={styles.sectionHeader}>
-                        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                            My Resumes ({resumes.length})
-                        </Text>
-                        <TouchableOpacity>
-                            <Text style={[styles.viewAll, { color: colors.primary }]}>View All</Text>
-                        </TouchableOpacity>
-                    </View>
-
-                    {resumes.map((resume) => (
-                        <TouchableOpacity
-                            key={resume.id}
-                            style={[styles.resumeCard, { backgroundColor: colors.surface }]}
-                            activeOpacity={0.7}
-                        >
-                            <View style={styles.resumeHeader}>
-                                <View style={styles.resumeInfo}>
-                                    <Ionicons name="document-text" size={24} color={colors.primary} />
-                                    <View style={styles.resumeDetails}>
-                                        <Text style={[styles.resumeTitle, { color: colors.text }]}>
-                                            {resume.title}
-                                        </Text>
-                                        <Text style={[styles.resumeSubtitle, { color: colors.textSecondary }]}>
-                                            Updated {new Date(resume.updatedAt).toLocaleDateString()}
-                                        </Text>
-                                    </View>
-                                </View>
-                                <View style={[styles.scoreBadge, { backgroundColor: getScoreColor(resume.aiScore.overall) + '20' }]}>
-                                    <Text style={[styles.scoreText, { color: getScoreColor(resume.aiScore.overall) }]}>
-                                        {resume.aiScore.overall}/100
-                                    </Text>
-                                </View>
-                            </View>
-
-                            <View style={styles.resumeStats}>
-                                <View style={styles.stat}>
-                                    <Ionicons name="briefcase-outline" size={16} color={colors.textSecondary} />
-                                    <Text style={[styles.statText, { color: colors.textSecondary }]}>
-                                        {resume.experience.length} experiences
-                                    </Text>
-                                </View>
-                                <View style={styles.stat}>
-                                    <Ionicons name="school-outline" size={16} color={colors.textSecondary} />
-                                    <Text style={[styles.statText, { color: colors.textSecondary }]}>
-                                        {resume.education.length} education
-                                    </Text>
-                                </View>
-                                <View style={styles.stat}>
-                                    <Ionicons name="code-slash-outline" size={16} color={colors.textSecondary} />
-                                    <Text style={[styles.statText, { color: colors.textSecondary }]}>
-                                        {resume.skills.length} skills
-                                    </Text>
-                                </View>
-                            </View>
-
-                            <View style={styles.resumeActions}>
-                                <TouchableOpacity style={styles.actionBtn}>
-                                    <Ionicons name="create-outline" size={18} color={colors.text} />
-                                    <Text style={[styles.actionBtnText, { color: colors.text }]}>Edit</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity style={styles.actionBtn}>
-                                    <Ionicons name="share-social-outline" size={18} color={colors.text} />
-                                    <Text style={[styles.actionBtnText, { color: colors.text }]}>Share</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity style={[styles.actionBtn, styles.primaryBtn, { backgroundColor: colors.primary }]}>
-                                    <Ionicons name="download-outline" size={18} color="#FFFFFF" />
-                                    <Text style={styles.primaryBtnText}>Export</Text>
-                                </TouchableOpacity>
-                            </View>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-
-                {/* Create New Resume */}
-                <TouchableOpacity
-                    style={[styles.createButton, { backgroundColor: colors.primary }]}
-                    activeOpacity={0.8}
-                    onPress={() => navigation?.navigate?.('CreateResume')}
+            ) : (
+                <ScrollView 
+                    style={styles.scrollView} 
+                    showsVerticalScrollIndicator={false}
+                    refreshControl={
+                        <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+                    }
                 >
-                    <Ionicons name="add-circle" size={24} color="#FFFFFF" />
-                    <Text style={styles.createButtonText}>Create New Resume</Text>
-                </TouchableOpacity>
+                    {/* Quick Actions */}
+                    <View style={styles.section}>
+                        <Text style={[styles.sectionTitle, { color: colors.text }]}>Quick Actions</Text>
+                        <View style={styles.actionsGrid}>
+                            <TouchableOpacity
+                                style={[styles.actionCard, { backgroundColor: colors.surface }]}
+                                activeOpacity={0.7}
+                                onPress={() => resumes.length > 0 && navigation?.navigate?.('CoverLetter', { resume: resumes[0] })}
+                            >
+                                <View style={[styles.actionIcon, { backgroundColor: '#3B82F620' }]}>
+                                    <Ionicons name="document-text" size={24} color="#3B82F6" />
+                                </View>
+                                <Text style={[styles.actionLabel, { color: colors.text }]}>Cover Letter</Text>
+                            </TouchableOpacity>
 
-                <View style={styles.bottomSpacing} />
-            </ScrollView>
+                            <TouchableOpacity
+                                style={[styles.actionCard, { backgroundColor: colors.surface }]}
+                                activeOpacity={0.7}
+                                onPress={() => navigation?.navigate?.('CreateResume')}
+                            >
+                                <View style={[styles.actionIcon, { backgroundColor: '#10B98120' }]}>
+                                    <Ionicons name="add-circle" size={24} color="#10B981" />
+                                </View>
+                                <Text style={[styles.actionLabel, { color: colors.text }]}>Create Resume</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    {/* My Resumes */}
+                    {resumes.length > 0 ? (
+                        <View style={styles.section}>
+                            <View style={styles.sectionHeader}>
+                                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                                    My Resumes ({resumes.length})
+                                </Text>
+                                <TouchableOpacity onPress={loadResumes}>
+                                    <Text style={[styles.viewAll, { color: colors.primary }]}>View All</Text>
+                                </TouchableOpacity>
+                            </View>
+
+                            {resumes.map((resume) => {
+                                const aiScore = calculateAiScore(resume);
+                                return (
+                                    <TouchableOpacity
+                                        key={resume._id}
+                                        style={[styles.resumeCard, { backgroundColor: colors.surface }]}
+                                        activeOpacity={0.7}
+                                        onPress={() => {
+                                            Alert.alert(
+                                                resume.title,
+                                                `Created: ${new Date(resume.createdAt).toLocaleDateString()}\n` +
+                                                `Updated: ${new Date(resume.updatedAt).toLocaleDateString()}\n` +
+                                                `AI Score: ${aiScore}/100\n\n` +
+                                                `${resume.personalInfo?.fullName || 'No name'}\n` +
+                                                `${resume.personalInfo?.email || 'No email'}\n` +
+                                                `${resume.personalInfo?.phone || 'No phone'}\n` +
+                                                `${resume.personalInfo?.location || 'No location'}\n\n` +
+                                                `Experience: ${resume.experience?.length || 0}\n` +
+                                                `Education: ${resume.education?.length || 0}\n` +
+                                                `Skills: ${resume.skills?.length || 0}`,
+                                                [{ text: 'OK' }]
+                                            );
+                                        }}
+                                    >
+                                        <View style={styles.resumeHeader}>
+                                            <View style={styles.resumeInfo}>
+                                                <Ionicons name="document-text" size={24} color={colors.primary} />
+                                                <View style={styles.resumeDetails}>
+                                                    <Text style={[styles.resumeTitle, { color: colors.text }]}>
+                                                        {resume.title}
+                                                    </Text>
+                                                    <Text style={[styles.resumeSubtitle, { color: colors.textSecondary }]}>
+                                                        Updated {new Date(resume.updatedAt).toLocaleDateString()}
+                                                    </Text>
+                                                </View>
+                                            </View>
+                                            <View style={[styles.scoreBadge, { backgroundColor: getScoreColor(aiScore) + '20' }]}>
+                                                <Text style={[styles.scoreText, { color: getScoreColor(aiScore) }]}>
+                                                    {aiScore}/100
+                                                </Text>
+                                            </View>
+                                        </View>
+
+                                        <View style={styles.resumeStats}>
+                                            <View style={styles.stat}>
+                                                <Ionicons name="briefcase-outline" size={16} color={colors.textSecondary} />
+                                                <Text style={[styles.statText, { color: colors.textSecondary }]}>
+                                                    {resume.experience?.length || 0} experiences
+                                                </Text>
+                                            </View>
+                                            <View style={styles.stat}>
+                                                <Ionicons name="school-outline" size={16} color={colors.textSecondary} />
+                                                <Text style={[styles.statText, { color: colors.textSecondary }]}>
+                                                    {resume.education?.length || 0} education
+                                                </Text>
+                                            </View>
+                                            <View style={styles.stat}>
+                                                <Ionicons name="code-slash-outline" size={16} color={colors.textSecondary} />
+                                                <Text style={[styles.statText, { color: colors.textSecondary }]}>
+                                                    {resume.skills?.length || 0} skills
+                                                </Text>
+                                            </View>
+                                        </View>
+
+                                        <View style={styles.resumeActions}>
+                                            <TouchableOpacity 
+                                                style={styles.actionBtn}
+                                                onPress={() => navigation?.navigate?.('EditResume', { resumeId: resume._id })}
+                                            >
+                                                <Ionicons name="create-outline" size={18} color={colors.text} />
+                                                <Text style={[styles.actionBtnText, { color: colors.text }]}>Edit</Text>
+                                            </TouchableOpacity>
+                                            <TouchableOpacity 
+                                                style={styles.actionBtn}
+                                                onPress={() => handleDeleteResume(resume._id)}
+                                            >
+                                                <Ionicons name="trash-outline" size={18} color="#EF4444" />
+                                                <Text style={[styles.actionBtnText, { color: '#EF4444' }]}>Delete</Text>
+                                            </TouchableOpacity>
+                                            <TouchableOpacity 
+                                                style={[styles.actionBtn, styles.primaryBtn, { backgroundColor: colors.primary }]}
+                                                onPress={() => Alert.alert('Export', 'Export feature coming soon!')}
+                                            >
+                                                <Ionicons name="download-outline" size={18} color="#FFFFFF" />
+                                                <Text style={styles.primaryBtnText}>Export</Text>
+                                            </TouchableOpacity>
+                                        </View>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                    ) : (
+                        <View style={styles.emptyState}>
+                            <Ionicons name="document-text-outline" size={64} color={colors.textSecondary} />
+                            <Text style={[styles.emptyTitle, { color: colors.text }]}>No Resumes Yet</Text>
+                            <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+                                Create your first resume to get started
+                            </Text>
+                        </View>
+                    )}
+
+                    {/* Create New Resume */}
+                    <TouchableOpacity
+                        style={[styles.createButton, { backgroundColor: colors.primary }]}
+                        activeOpacity={0.8}
+                        onPress={() => navigation?.navigate?.('CreateResume')}
+                    >
+                        <Ionicons name="add-circle" size={24} color="#FFFFFF" />
+                        <Text style={styles.createButtonText}>Create New Resume</Text>
+                    </TouchableOpacity>
+
+                    <View style={styles.bottomSpacing} />
+                </ScrollView>
+            )}
         </View>
     );
 };
@@ -176,6 +300,33 @@ const ResumeBuilderHome: React.FC<Props> = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+    },
+    loadingContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 16,
+    },
+    loadingText: {
+        fontSize: 14,
+        fontWeight: '500',
+    },
+    emptyState: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 60,
+        paddingHorizontal: 40,
+    },
+    emptyTitle: {
+        fontSize: 20,
+        fontWeight: '700',
+        marginTop: 16,
+        marginBottom: 8,
+    },
+    emptySubtitle: {
+        fontSize: 14,
+        textAlign: 'center',
+        lineHeight: 20,
     },
     header: {
         paddingTop: 50,

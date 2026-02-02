@@ -258,6 +258,71 @@ export class JobsController {
       });
     }
   }
+
+  // Save job
+  async saveJob(req: Request, res: Response): Promise<void> {
+    try {
+      const userId = (req as any).userId;
+      const { jobId } = req.params;
+
+      const savedJob = await jobsService.saveJob(jobId, userId);
+
+      res.status(200).json({
+        success: true,
+        savedJob,
+        message: 'Job saved successfully',
+      });
+    } catch (error: any) {
+      console.error('Save job error:', error);
+      res.status(500).json({
+        success: false,
+        error: error.message || 'Failed to save job',
+      });
+    }
+  }
+
+  // Unsave job
+  async unsaveJob(req: Request, res: Response): Promise<void> {
+    try {
+      const userId = (req as any).userId;
+      const { jobId } = req.params;
+
+      await jobsService.unsaveJob(jobId, userId);
+
+      res.status(200).json({
+        success: true,
+        message: 'Job removed from saved',
+      });
+    } catch (error: any) {
+      console.error('Unsave job error:', error);
+      res.status(500).json({
+        success: false,
+        error: error.message || 'Failed to unsave job',
+      });
+    }
+  }
+
+  // Get saved jobs
+  async getSavedJobs(req: Request, res: Response): Promise<void> {
+    try {
+      const userId = (req as any).userId;
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
+
+      const result = await jobsService.getSavedJobs(userId, page, limit);
+
+      res.status(200).json({
+        success: true,
+        ...result,
+      });
+    } catch (error: any) {
+      console.error('Get saved jobs error:', error);
+      res.status(500).json({
+        success: false,
+        error: error.message || 'Failed to fetch saved jobs',
+      });
+    }
+  }
 }
 
 export default new JobsController();

@@ -44,6 +44,7 @@ import NotificationSettingsScreen from '../pages/notifications/NotificationSetti
 import ResumeBuilderHome from '../pages/resume/ResumeBuilderHome';
 import AIAnalysisScreen from '../pages/resume/AIAnalysisScreen';
 import CreateResumeScreen from '../pages/resume/CreateResumeScreen';
+import EditResumeScreen from '../pages/resume/EditResumeScreen';
 import CoverLetterScreen from '../pages/resume/CoverLetterScreen';
 import SkillGapScreen from '../pages/resume/SkillGapScreen';
 import JobsHomeScreen from '../pages/jobs/JobsHomeScreen';
@@ -52,6 +53,7 @@ import InterviewPrepScreen from '../pages/jobs/InterviewPrepScreen';
 import ApplicationsScreen from '../pages/jobs/ApplicationsScreen';
 import CompanyDetailScreen from '../pages/jobs/CompanyDetailScreen';
 import CreateJobScreen from '../pages/jobs/CreateJobScreen';
+import SavedJobsScreen from '../pages/jobs/SavedJobsScreen';
 import { UserProvider, useUser } from '../context/UserContext';
 import { useAuth } from '../context/AuthContext';
 import { UserStatus } from '../types/userTypes';
@@ -100,6 +102,7 @@ type Screen =
   | 'ResumeBuilder'
   | 'AIAnalysis'
   | 'CreateResume'
+  | 'EditResume'
   | 'CoverLetter'
   | 'SkillGap'
   | 'Jobs'
@@ -107,7 +110,8 @@ type Screen =
   | 'InterviewPrep'
   | 'Applications'
   | 'CompanyDetail'
-  | 'CreateJob';
+  | 'CreateJob'
+  | 'SavedJobs';
 
 type NavEntry = {
   screen: Screen;
@@ -358,6 +362,8 @@ const AppNavigatorInner = () => {
         return <AIAnalysisScreen navigation={navigation} route={{ params: navState.currentParams }} />;
       case 'CreateResume':
         return <CreateResumeScreen navigation={navigation} />;
+      case 'EditResume':
+        return <EditResumeScreen navigation={navigation} route={{ params: navState.currentParams }} />;
       case 'CoverLetter':
         return <CoverLetterScreen navigation={navigation} route={{ params: navState.currentParams }} />;
       case 'SkillGap':
@@ -374,6 +380,8 @@ const AppNavigatorInner = () => {
         return <CompanyDetailScreen navigation={navigation} route={{ params: navState.currentParams }} />;
       case 'CreateJob':
         return <CreateJobScreen navigation={navigation} />;
+      case 'SavedJobs':
+        return <SavedJobsScreen navigation={navigation} />;
       default:
         return <HomeScreen navigation={navigation} />;
     }

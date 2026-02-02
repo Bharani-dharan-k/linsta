@@ -3,7 +3,7 @@
  * Main screen for Job Search feature with location-based search
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
@@ -11,12 +11,14 @@ import {
     ScrollView,
     TouchableOpacity,
     TextInput,
+    ActivityIndicator,
+    RefreshControl,
+    Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
-import { getMockJobs } from '../../data/mockJobs';
-import { Job } from '../../types/job.types';
+import { jobsApi } from '../../services/jobs.api';
 
 interface Props {
     navigation?: any;
@@ -25,7 +27,124 @@ interface Props {
 const JobsHomeScreen: React.FC<Props> = ({ navigation }) => {
     const { colors } = useTheme();
     const [searchQuery, setSearchQuery] = useState('');
-    const jobs = getMockJobs();
+    const [jobs, setJobs] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [selectedType, setSelectedType] = useState<string>('');
+    const [refreshKey, setRefreshKey] = useState(0);
+    const [applicationsCount, setApplicationsCount] = useState(0);
+    const [savedCount, setSavedCount] = useState(0);
+    const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
+
+    useEffect(() => {
+        loadJobs();
+        loadStats();
+    }, [selectedType, refreshKey]);
+
+    // Refresh jobs when screen is mounted or navigation changes
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setRefreshKey(prev => prev + 1);
+        }, 100);
+        return () => clearTimeout(timer);
+    }, [navigation]);
+
+    const loadJobs = async () => {
+        try {
+            setLoading(true);
+            const filters: any = {};
+            if (selectedType) filters.type = selectedType;
+            
+            const response = await jobsApi.getJobs(1, 20, filters);
+            setJobs(response.jobs);
+        } catch (error: any) {
+            console.error('Failed to load jobs:', error);
+            Alert.alert('Error', error.message || 'Failed to load jobs');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const loadStats = async () => {
+        try {
+            // Load applications count
+            const appsResponse = await jobsApi.getUserApplications(1, 1000);
+            setApplicationsCount(appsResponse.total || 0);
+            
+            // Load saved jobs
+            const savedResponse = await jobsApi.getSavedJobs(1, 1000);
+            setSavedCount(savedResponse.total || 0);
+            
+            // Track saved job IDs
+            const savedIds = new Set(savedResponse.savedJobs.map((saved: any) => 
+                typeof saved.job === 'string' ? saved.job : saved.job?._id
+            ));
+            setSavedJobIds(savedIds);
+        } catch (error: any) {
+            console.error('Failed to load stats:', error);
+            // Don't show alert for stats errors, just use default values
+            setApplicationsCount(0);
+            setSavedCount(0);
+        }
+    };
+
+    const handleRefresh = async () => {
+        setRefreshing(true);
+        await loadJobs();
+        await loadStats();
+        setRefreshing(false);
+    };
+
+    const handleSaveJob = async (jobId: string) => {
+        try {
+            const isSaved = savedJobIds.has(jobId);
+            
+            if (isSaved) {
+                await jobsApi.unsaveJob(jobId);
+                setSavedJobIds(prev => {
+                    const newSet = new Set(prev);
+                    newSet.delete(jobId);
+                    return newSet;
+                });
+                setSavedCount(prev => prev - 1);
+                Alert.alert('Success', 'Job removed from saved');
+            } else {
+                await jobsApi.saveJob(jobId);
+                setSavedJobIds(prev => new Set([...prev, jobId]));
+                setSavedCount(prev => prev + 1);
+                Alert.alert('Success', 'Job saved successfully');
+            }
+        } catch (error: any) {
+            console.error('Save job error:', error);
+            Alert.alert('Error', error.message || 'Failed to save job');
+        }
+    };
+
+    const handleQuickApply = async (job: any) => {
+        try {
+            // Check if already applied
+            const appsResponse = await jobsApi.getUserApplications(1, 1000);
+            const alreadyApplied = appsResponse.applications.some(
+                (app: any) => {
+                    const appJobId = typeof app.job === 'string' ? app.job : app.job?._id;
+                    return appJobId === job._id;
+                }
+            );
+
+            if (alreadyApplied) {
+                Alert.alert('Already Applied', 'You have already applied to this job');
+                return;
+            }
+
+            // Quick apply without cover letter
+            await jobsApi.applyForJob(job._id);
+            setApplicationsCount(prev => prev + 1);
+            Alert.alert('Success!', 'Application submitted successfully');
+        } catch (error: any) {
+            console.error('Quick apply error:', error);
+            Alert.alert('Error', error.message || 'Failed to apply for job');
+        }
+    };
 
     const getMatchColor = (match: number) => {
         if (match >= 90) return '#10B981';
@@ -94,22 +213,37 @@ const JobsHomeScreen: React.FC<Props> = ({ navigation }) => {
                 </View>
             </LinearGradient>
 
-            <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+            <ScrollView 
+                style={styles.scrollView} 
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                    <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+                }
+            >
                 {/* Quick Filters */}
                 <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.filtersContainer}
                 >
-                    <TouchableOpacity style={[styles.filterChip, { backgroundColor: colors.primary }]}>
-                        <Ionicons name="location" size={16} color="#FFFFFF" />
-                        <Text style={styles.filterChipTextActive}>Nearby</Text>
+                    <TouchableOpacity 
+                        style={[styles.filterChip, { backgroundColor: selectedType === '' ? colors.primary : colors.surface }]}
+                        onPress={() => setSelectedType('')}
+                    >
+                        <Ionicons name="location" size={16} color={selectedType === '' ? "#FFFFFF" : colors.text} />
+                        <Text style={selectedType === '' ? styles.filterChipTextActive : [styles.filterChipText, { color: colors.text }]}>All</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={[styles.filterChip, { backgroundColor: colors.surface }]}>
-                        <Text style={[styles.filterChipText, { color: colors.text }]}>Remote</Text>
+                    <TouchableOpacity 
+                        style={[styles.filterChip, { backgroundColor: selectedType === 'Remote' ? colors.primary : colors.surface }]}
+                        onPress={() => setSelectedType('Remote')}
+                    >
+                        <Text style={selectedType === 'Remote' ? styles.filterChipTextActive : [styles.filterChipText, { color: colors.text }]}>Remote</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={[styles.filterChip, { backgroundColor: colors.surface }]}>
-                        <Text style={[styles.filterChipText, { color: colors.text }]}>Full-time</Text>
+                    <TouchableOpacity 
+                        style={[styles.filterChip, { backgroundColor: selectedType === 'Full-time' ? colors.primary : colors.surface }]}
+                        onPress={() => setSelectedType('Full-time')}
+                    >
+                        <Text style={selectedType === 'Full-time' ? styles.filterChipTextActive : [styles.filterChipText, { color: colors.text }]}>Full-time</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={[styles.filterChip, { backgroundColor: colors.surface }]}>
                         <Text style={[styles.filterChipText, { color: colors.text }]}>₹10L+</Text>
@@ -123,18 +257,22 @@ const JobsHomeScreen: React.FC<Props> = ({ navigation }) => {
                         <Text style={[styles.statValue, { color: colors.text }]}>{jobs.length}</Text>
                         <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Jobs Found</Text>
                     </View>
-                    <View style={[styles.statCard, { backgroundColor: colors.surface }]}>
+                    <TouchableOpacity
+                        style={[styles.statCard, { backgroundColor: colors.surface }]}
+                        onPress={() => navigation?.navigate?.('SavedJobs')}
+                        activeOpacity={0.7}
+                    >
                         <Ionicons name="bookmark" size={24} color="#F59E0B" />
-                        <Text style={[styles.statValue, { color: colors.text }]}>12</Text>
+                        <Text style={[styles.statValue, { color: colors.text }]}>{savedCount}</Text>
                         <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Saved</Text>
-                    </View>
+                    </TouchableOpacity>
                     <TouchableOpacity
                         style={[styles.statCard, { backgroundColor: colors.surface }]}
                         onPress={() => navigation?.navigate?.('Applications')}
                         activeOpacity={0.7}
                     >
                         <Ionicons name="send" size={24} color="#10B981" />
-                        <Text style={[styles.statValue, { color: colors.text }]}>8</Text>
+                        <Text style={[styles.statValue, { color: colors.text }]}>{applicationsCount}</Text>
                         <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Applied</Text>
                     </TouchableOpacity>
                 </View>
@@ -150,94 +288,118 @@ const JobsHomeScreen: React.FC<Props> = ({ navigation }) => {
                         </TouchableOpacity>
                     </View>
 
-                    {jobs.map((job) => {
-                        const matchScore = Math.floor(Math.random() * 30) + 70; // Mock match score
-                        const distance = job.location.remote ? 'Remote' : `${calculateDistance(job.location.latitude, job.location.longitude)} km`;
+                    {loading ? (
+                        <View style={styles.loadingContainer}>
+                            <ActivityIndicator size="large" color={colors.primary} />
+                            <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+                                Loading jobs...
+                            </Text>
+                        </View>
+                    ) : jobs.length === 0 ? (
+                        <View style={styles.emptyContainer}>
+                            <Ionicons name="briefcase-outline" size={64} color={colors.textSecondary} />
+                            <Text style={[styles.emptyText, { color: colors.text }]}>
+                                No jobs found
+                            </Text>
+                            <Text style={[styles.emptySubtext, { color: colors.textSecondary }]}>
+                                Try adjusting your filters or check back later
+                            </Text>
+                        </View>
+                    ) : (
+                        jobs.map((job) => {
+                            const matchScore = Math.floor(Math.random() * 30) + 70; // Mock match score
+                            const distance = 'Remote'; // Since location is now a string
 
-                        return (
-                            <TouchableOpacity
-                                key={job.id}
-                                style={[styles.jobCard, { backgroundColor: colors.surface }]}
-                                activeOpacity={0.7}
-                                onPress={() => navigation?.navigate?.('JobDetail', { job })}
-                            >
-                                {/* Company Logo & Match */}
-                                <View style={styles.jobHeader}>
-                                    <View style={styles.companyLogo}>
-                                        <Ionicons name="business" size={24} color={colors.primary} />
-                                    </View>
-                                    <View style={[styles.matchBadge, { backgroundColor: getMatchColor(matchScore) + '20' }]}>
-                                        <Ionicons name="checkmark-circle" size={14} color={getMatchColor(matchScore)} />
-                                        <Text style={[styles.matchText, { color: getMatchColor(matchScore) }]}>
-                                            {matchScore}% Match
-                                        </Text>
-                                    </View>
-                                </View>
-
-                                {/* Job Info */}
-                                <Text style={[styles.jobTitle, { color: colors.text }]}>
-                                    {job.title}
-                                </Text>
-                                <Text style={[styles.companyName, { color: colors.textSecondary }]}>
-                                    {job.company.name}
-                                </Text>
-
-                                {/* Details */}
-                                <View style={styles.jobDetails}>
-                                    <View style={styles.detailItem}>
-                                        <Ionicons name="location-outline" size={14} color={colors.textSecondary} />
-                                        <Text style={[styles.detailText, { color: colors.textSecondary }]}>
-                                            {job.location.city} • {distance}
-                                        </Text>
-                                    </View>
-                                    <View style={styles.detailItem}>
-                                        <Ionicons name="cash-outline" size={14} color={colors.textSecondary} />
-                                        <Text style={[styles.detailText, { color: colors.textSecondary }]}>
-                                            {formatSalary(job.salary.min, job.salary.max)}
-                                        </Text>
-                                    </View>
-                                    <View style={styles.detailItem}>
-                                        <Ionicons name="time-outline" size={14} color={colors.textSecondary} />
-                                        <Text style={[styles.detailText, { color: colors.textSecondary }]}>
-                                            {job.experience.min}-{job.experience.max} years
-                                        </Text>
-                                    </View>
-                                </View>
-
-                                {/* Tags */}
-                                <View style={styles.tags}>
-                                    <View style={[styles.tag, { backgroundColor: colors.primary + '20' }]}>
-                                        <Text style={[styles.tagText, { color: colors.primary }]}>
-                                            {job.workMode}
-                                        </Text>
-                                    </View>
-                                    <View style={[styles.tag, { backgroundColor: colors.border }]}>
-                                        <Text style={[styles.tagText, { color: colors.textSecondary }]}>
-                                            {job.jobType}
-                                        </Text>
-                                    </View>
-                                    {job.featured && (
-                                        <View style={[styles.tag, { backgroundColor: '#F59E0B20' }]}>
-                                            <Ionicons name="star" size={12} color="#F59E0B" />
-                                            <Text style={[styles.tagText, { color: '#F59E0B' }]}>Featured</Text>
+                            return (
+                                <TouchableOpacity
+                                    key={job._id || job.id}
+                                    style={[styles.jobCard, { backgroundColor: colors.surface }]}
+                                    activeOpacity={0.7}
+                                    onPress={() => navigation?.navigate?.('JobDetail', { job })}
+                                >
+                                    {/* Company Logo & Match */}
+                                    <View style={styles.jobHeader}>
+                                        <View style={styles.companyLogo}>
+                                            <Ionicons name="business" size={24} color={colors.primary} />
                                         </View>
-                                    )}
-                                </View>
+                                        <View style={[styles.matchBadge, { backgroundColor: getMatchColor(matchScore) + '20' }]}>
+                                            <Ionicons name="checkmark-circle" size={14} color={getMatchColor(matchScore)} />
+                                            <Text style={[styles.matchText, { color: getMatchColor(matchScore) }]}>
+                                                {matchScore}% Match
+                                            </Text>
+                                        </View>
+                                    </View>
 
-                                {/* Actions */}
-                                <View style={styles.jobActions}>
-                                    <TouchableOpacity style={styles.saveButton}>
-                                        <Ionicons name="bookmark-outline" size={20} color={colors.text} />
-                                    </TouchableOpacity>
-                                    <TouchableOpacity
-                                        style={[styles.applyButton, { backgroundColor: colors.primary }]}
-                                    >
-                                        <Text style={styles.applyButtonText}>Quick Apply</Text>
-                                    </TouchableOpacity>
-                                </View>
-                            </TouchableOpacity>
-                        );
-                    })}
+                                    {/* Job Info */}
+                                    <Text style={[styles.jobTitle, { color: colors.text }]}>
+                                        {job.title}
+                                    </Text>
+                                    <Text style={[styles.companyName, { color: colors.textSecondary }]}>
+                                        {typeof job.company === 'string' ? job.company : job.company?.name || 'Unknown Company'}
+                                    </Text>
+
+                                    {/* Details */}
+                                    <View style={styles.jobDetails}>
+                                        <View style={styles.detailItem}>
+                                            <Ionicons name="location-outline" size={14} color={colors.textSecondary} />
+                                            <Text style={[styles.detailText, { color: colors.textSecondary }]}>
+                                                {typeof job.location === 'string' ? job.location : `${job.location?.city || 'Unknown'}`}
+                                            </Text>
+                                        </View>
+                                        {job.salary && (
+                                            <View style={styles.detailItem}>
+                                                <Ionicons name="cash-outline" size={14} color={colors.textSecondary} />
+                                                <Text style={[styles.detailText, { color: colors.textSecondary }]}>
+                                                    {job.salary}
+                                                </Text>
+                                            </View>
+                                        )}
+                                        <View style={styles.detailItem}>
+                                            <Ionicons name="time-outline" size={14} color={colors.textSecondary} />
+                                            <Text style={[styles.detailText, { color: colors.textSecondary }]}>
+                                                {job.level}
+                                            </Text>
+                                        </View>
+                                    </View>
+
+                                    {/* Tags */}
+                                    <View style={styles.tags}>
+                                        <View style={[styles.tag, { backgroundColor: colors.primary + '20' }]}>
+                                            <Text style={[styles.tagText, { color: colors.primary }]}>
+                                                {job.type}
+                                            </Text>
+                                        </View>
+                                        {job.status === 'active' && (
+                                            <View style={[styles.tag, { backgroundColor: '#10B98120' }]}>
+                                                <Ionicons name="checkmark-circle" size={12} color="#10B981" />
+                                                <Text style={[styles.tagText, { color: '#10B981' }]}>Active</Text>
+                                            </View>
+                                        )}
+                                    </View>
+
+                                    {/* Actions */}
+                                    <View style={styles.jobActions}>
+                                        <TouchableOpacity 
+                                            style={styles.saveButton}
+                                            onPress={() => handleSaveJob(job._id)}
+                                        >
+                                            <Ionicons 
+                                                name={savedJobIds.has(job._id) ? "bookmark" : "bookmark-outline"} 
+                                                size={20} 
+                                                color={savedJobIds.has(job._id) ? "#F59E0B" : colors.text} 
+                                            />
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={[styles.applyButton, { backgroundColor: colors.primary }]}
+                                            onPress={() => handleQuickApply(job)}
+                                        >
+                                            <Text style={styles.applyButtonText}>Quick Apply</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                </TouchableOpacity>
+                            );
+                        })
+                    )}
                 </View>
 
                 <View style={styles.bottomSpacing} />
@@ -519,6 +681,30 @@ const styles = StyleSheet.create({
     },
     bottomSpacing: {
         height: 40,
+    },
+    loadingContainer: {
+        padding: 40,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    loadingText: {
+        marginTop: 12,
+        fontSize: 14,
+    },
+    emptyContainer: {
+        padding: 40,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    emptyText: {
+        fontSize: 18,
+        fontWeight: '600',
+        marginTop: 16,
+    },
+    emptySubtext: {
+        fontSize: 14,
+        marginTop: 8,
+        textAlign: 'center',
     },
 });
 
