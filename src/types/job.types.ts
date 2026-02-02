@@ -244,3 +244,160 @@ export interface Application {
     appliedDate: string;
     lastUpdated: string;
 }
+
+// Job Creation Types
+export type JobCategory =
+    | 'IT & Software'
+    | 'Finance & Accounting'
+    | 'Marketing & Sales'
+    | 'Healthcare & Medical'
+    | 'Education & Training'
+    | 'Engineering & Manufacturing'
+    | 'Design & Creative'
+    | 'Customer Service'
+    | 'Human Resources'
+    | 'Legal & Compliance'
+    | 'Operations & Logistics'
+    | 'Real Estate'
+    | 'Hospitality & Tourism'
+    | 'Media & Communications'
+    | 'Retail & E-commerce'
+    | 'Other';
+
+export type SalaryType = 'monthly' | 'yearly' | 'hourly';
+export type HiringUrgency = 'immediate' | 'normal';
+export type InterviewProcessType = 'online' | 'offline' | 'hybrid';
+export type ApplicationMethod = 'email' | 'url' | 'in-app';
+
+export interface JobFormData {
+    // Step 1: Basic Information
+    title: string;
+    companyName: string;
+    category: JobCategory;
+    jobType: JobType;
+    workMode: WorkMode;
+    location: {
+        city: string;
+        state: string;
+        country: string;
+        isRemote: boolean;
+    };
+
+    // Step 2: Job Description
+    roleOverview: string;
+    keyResponsibilities: string[];
+    requiredSkills: string[];
+    preferredSkills: string[];
+
+    // Step 3: Candidate Requirements
+    experience: {
+        min: number;
+        max: number;
+        level: ExperienceLevel;
+    };
+    education: string;
+    certifications: string[];
+    languages: string[];
+
+    // Step 4: Compensation & Benefits
+    salary: {
+        min: number;
+        max: number;
+        currency: string;
+        type: SalaryType;
+        showSalary: boolean;
+    };
+    benefits: string[];
+    customBenefits: string[];
+
+    // Step 5: Hiring Details
+    openings: number;
+    applicationDeadline: string;
+    hiringUrgency: HiringUrgency;
+    interviewProcess: InterviewProcessType;
+    applicationMethod: ApplicationMethod;
+    contactEmail?: string;
+    applicationUrl?: string;
+
+    // Step 6: Additional Information
+    companyDescription: string;
+    companyWebsite: string;
+    companyLogo?: string;
+    equalOpportunity: boolean;
+    customMessage?: string;
+    tags: string[];
+}
+
+export interface AIJobSuggestions {
+    generatedDescription: string;
+    suggestedSkills: string[];
+    suggestedResponsibilities: string[];
+    matchCriteria: {
+        skillWeight: number;
+        experienceWeight: number;
+        educationWeight: number;
+        locationWeight: number;
+    };
+    seoKeywords: string[];
+    qualityScore: number;
+}
+
+export interface JobScamDetection {
+    riskLevel: 'low' | 'medium' | 'high';
+    score: number; // 0-100
+    warnings: string[];
+    flags: {
+        unrealisticSalary: boolean;
+        poorDescription: boolean;
+        suspiciousContact: boolean;
+        urgentHiring: boolean;
+        upfrontPayment: boolean;
+        vagueDetails: boolean;
+    };
+}
+
+export interface JobValidationErrors {
+    step1?: {
+        title?: string;
+        companyName?: string;
+        category?: string;
+        location?: string;
+    };
+    step2?: {
+        roleOverview?: string;
+        keyResponsibilities?: string;
+        requiredSkills?: string;
+    };
+    step3?: {
+        experience?: string;
+        education?: string;
+    };
+    step4?: {
+        salary?: string;
+        benefits?: string;
+    };
+    step5?: {
+        openings?: string;
+        applicationDeadline?: string;
+        contactInfo?: string;
+    };
+    step6?: {
+        companyDescription?: string;
+        companyWebsite?: string;
+    };
+}
+
+export interface JobDraft {
+    id: string;
+    formData: Partial<JobFormData>;
+    currentStep: number;
+    lastSaved: string;
+    createdAt: string;
+}
+
+export interface JobPublishResult {
+    success: boolean;
+    jobId?: string;
+    message: string;
+    errors?: string[];
+}
