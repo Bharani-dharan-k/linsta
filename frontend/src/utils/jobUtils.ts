@@ -5,57 +5,82 @@
 
 import { Job, JobFilters, JobMatchScore } from '../types/job.types';
 
-export const filterJobs = (jobs: Job[], filters: JobFilters): Job[] => {
+export const filterJobs = (jobs: any[], filters: JobFilters): any[] => {
     let filtered = [...jobs];
 
     if (filters.keywords) {
         const keywords = filters.keywords.toLowerCase();
         filtered = filtered.filter(
-            (job) =>
-                job.title.toLowerCase().includes(keywords) ||
-                job.company.name.toLowerCase().includes(keywords) ||
-                job.description.toLowerCase().includes(keywords)
+            (job) => {
+                const companyName = typeof job.company === 'string' ? job.company : job.company?.name || '';
+                return (
+                    job.title?.toLowerCase().includes(keywords) ||
+                    companyName.toLowerCase().includes(keywords) ||
+                    job.description?.toLowerCase().includes(keywords)
+                );
+            }
         );
     }
 
     if (filters.location) {
-        filtered = filtered.filter((job) =>
-            job.location.city.toLowerCase().includes(filters.location!.toLowerCase())
-        );
+        filtered = filtered.filter((job) => {
+            const location = typeof job.location === 'string' ? job.location : job.location?.city || '';
+            return location.toLowerCase().includes(filters.location!.toLowerCase());
+        });
     }
 
     if (filters.workMode && filters.workMode.length > 0) {
-        filtered = filtered.filter((job) => filters.workMode!.includes(job.workMode));
+        filtered = filtered.filter((job) => 
+            filters.workMode!.includes(job.workMode) || filters.workMode!.includes(job.type)
+        );
     }
 
     if (filters.jobType && filters.jobType.length > 0) {
-        filtered = filtered.filter((job) => filters.jobType!.includes(job.jobType));
+        filtered = filtered.filter((job) =>
+            filters.jobType!.includes(job.jobType) || filters.jobType!.includes(job.type)
+        );
     }
 
     if (filters.experienceLevel && filters.experienceLevel.length > 0) {
-        filtered = filtered.filter((job) =>
-            filters.experienceLevel!.includes(job.experience.level)
-        );
+        filtered = filtered.filter((job) => {
+            const level = job.experience?.level || job.level;
+            return level && filters.experienceLevel!.includes(level);
+        });
     }
 
     if (filters.salary) {
         if (filters.salary.min) {
-            filtered = filtered.filter((job) => job.salary.min >= filters.salary!.min!);
+            filtered = filtered.filter((job) => {
+                if (typeof job.salary === 'object') {
+                    return job.salary.min >= filters.salary!.min!;
+                }
+                return true; // Skip filter if salary is string
+            });
         }
         if (filters.salary.max) {
-            filtered = filtered.filter((job) => job.salary.max <= filters.salary!.max!);
+            filtered = filtered.filter((job) => {
+                if (typeof job.salary === 'object') {
+                    return job.salary.max <= filters.salary!.max!;
+                }
+                return true; // Skip filter if salary is string
+            });
         }
     }
 
     if (filters.remote !== undefined) {
-        filtered = filtered.filter((job) => job.location.remote === filters.remote);
+        filtered = filtered.filter((job) => {
+            if (typeof job.location === 'object') {
+                return job.location.remote === filters.remote;
+            }
+            return true; // Skip filter if location is string
+        });
     }
 
     if (filters.postedWithin) {
         const cutoffDate = new Date();
         cutoffDate.setDate(cutoffDate.getDate() - filters.postedWithin);
         filtered = filtered.filter(
-            (job) => new Date(job.postedDate) >= cutoffDate
+            (job) => new Date(job.postedDate || job.createdAt) >= cutoffDate
         );
     }
 
@@ -63,10 +88,10 @@ export const filterJobs = (jobs: Job[], filters: JobFilters): Job[] => {
 };
 
 export const sortJobs = (
-    jobs: Job[],
+    jobs: any[],
     sortBy: JobFilters['sortBy'] = 'date',
     sortOrder: JobFilters['sortOrder'] = 'desc'
-): Job[] => {
+): any[] => {
     const sorted = [...jobs];
 
     sorted.sort((a, b) => {
@@ -74,14 +99,17 @@ export const sortJobs = (
 
         switch (sortBy) {
             case 'date':
-                comparison =
-                    new Date(a.postedDate).getTime() - new Date(b.postedDate).getTime();
+                const dateA = new Date(a.postedDate || a.createdAt || 0).getTime();
+                const dateB = new Date(b.postedDate || b.createdAt || 0).getTime();
+                comparison = dateA - dateB;
                 break;
             case 'salary':
-                comparison = a.salary.min - b.salary.min;
+                const salaryA = typeof a.salary === 'object' ? a.salary.min : 0;
+                const salaryB = typeof b.salary === 'object' ? b.salary.min : 0;
+                comparison = salaryA - salaryB;
                 break;
             case 'relevance':
-                comparison = b.views - a.views;
+                comparison = (b.views || 0) - (a.views || 0);
                 break;
             default:
                 comparison = 0;
@@ -155,10 +183,16 @@ export const formatPostedDate = (dateString: string): string => {
 };
 
 export const calculateJobMatch = (
-    job: Job,
+    job: any, // Use 'any' to handle both backend and frontend job formats
     resumeSkills: string[]
 ): JobMatchScore => {
-    const jobSkills = [...job.skills, ...(job.preferredSkills || [])];
+    // Safely get skills from either format
+    const jobSkills = [
+        ...(job.skills || []),
+        ...(job.preferredSkills || []),
+        ...(job.requiredSkills || []),
+    ];
+    
     const matchingSkills = resumeSkills.filter((skill) =>
         jobSkills.some((js) => js.toLowerCase() === skill.toLowerCase())
     );
@@ -167,17 +201,24 @@ export const calculateJobMatch = (
             !resumeSkills.some((rs) => rs.toLowerCase() === skill.toLowerCase())
     );
 
-    const skillMatch = (matchingSkills.length / jobSkills.length) * 100;
+    const skillMatch = jobSkills.length > 0 ? (matchingSkills.length / jobSkills.length) * 100 : 75;
     const experienceMatch = 80; // Mock
     const educationMatch = 85; // Mock
-    const locationMatch = job.location.remote ? 100 : 75;
+    
+    // Handle both location formats
+    let locationMatch = 75;
+    if (typeof job.location === 'object' && job.location?.remote !== undefined) {
+        locationMatch = job.location.remote ? 100 : 75;
+    } else if (job.workMode) {
+        locationMatch = job.workMode.toLowerCase() === 'remote' ? 100 : 75;
+    }
 
     const overallMatch = Math.round(
         (skillMatch * 0.5 + experienceMatch * 0.25 + educationMatch * 0.15 + locationMatch * 0.1)
     );
 
     return {
-        jobId: job.id,
+        jobId: job.id || job._id || '',
         resumeId: '',
         overallMatch,
         skillMatch: Math.round(skillMatch),
@@ -197,11 +238,12 @@ export const calculateJobMatch = (
     };
 };
 
-export const isJobExpiringSoon = (job: Job): boolean => {
-    if (!job.applicationDeadline) return false;
-    const deadline = new Date(job.applicationDeadline);
+export const isJobExpiringSoon = (job: any): boolean => {
+    const deadline = job.applicationDeadline || job.expiryDate;
+    if (!deadline) return false;
+    const deadlineDate = new Date(deadline);
     const now = new Date();
-    const diffDays = Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    const diffDays = Math.ceil((deadlineDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
     return diffDays <= 7 && diffDays > 0;
 };
 

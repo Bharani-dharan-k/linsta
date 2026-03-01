@@ -25,7 +25,7 @@ interface Props {
 
 const JobDetailScreen: React.FC<Props> = ({ navigation, route }) => {
     const { colors } = useTheme();
-    const job: Job = route?.params?.job;
+    const job: any = route?.params?.job; // Use 'any' to handle both backend and frontend formats
     const [isSaved, setIsSaved] = useState(false);
 
     if (!job) {
@@ -35,6 +35,37 @@ const JobDetailScreen: React.FC<Props> = ({ navigation, route }) => {
             </View>
         );
     }
+
+    // Helper to get company name from either format
+    const getCompanyName = () => {
+        if (typeof job.company === 'string') return job.company;
+        return job.company?.name || 'Company Name';
+    };
+
+    // Helper to get location string
+    const getLocation = () => {
+        if (typeof job.location === 'string') return job.location;
+        return job.location?.city && job.location?.state 
+            ? `${job.location.city}, ${job.location.state}` 
+            : 'Location';
+    };
+
+    // Helper to get salary string
+    const getSalary = () => {
+        if (typeof job.salary === 'string') return job.salary;
+        if (job.salary?.min && job.salary?.max) {
+            return formatSalary(job.salary.min, job.salary.max);
+        }
+        return 'Salary not specified';
+    };
+
+    // Helper to get experience string
+    const getExperience = () => {
+        if (job.experience?.min !== undefined && job.experience?.max !== undefined) {
+            return `${job.experience.min}-${job.experience.max} years`;
+        }
+        return 'Experience not specified';
+    };
 
     const matchScore = calculateJobMatch(job, ['React', 'Node.js', 'TypeScript', 'AWS']);
 
@@ -50,12 +81,43 @@ const JobDetailScreen: React.FC<Props> = ({ navigation, route }) => {
     const handleQuickApply = () => {
         Alert.alert(
             'Quick Apply',
-            'Apply to this job with your resume?',
+            `Apply to this job at ${getCompanyName()}?`,
             [
                 { text: 'Cancel', style: 'cancel' },
                 {
                     text: 'Apply',
-                    onPress: () => Alert.alert('Success', 'Application submitted successfully!'),
+                    onPress: async () => {
+                        try {
+                            const jobId = job._id || job.id;
+                            if (!jobId) {
+                                Alert.alert('Error', 'Job ID not found');
+                                return;
+                            }
+
+                            // Import the jobs API
+                            const { jobsApi } = await import('../../services/jobs.api');
+                            
+                            // Check if already applied
+                            const appsResponse = await jobsApi.getUserApplications(1, 1000);
+                            const alreadyApplied = appsResponse.applications.some(
+                                (app: any) => {
+                                    const appJobId = typeof app.job === 'string' ? app.job : app.job?._id;
+                                    return appJobId === jobId;
+                                }
+                            );
+
+                            if (alreadyApplied) {
+                                Alert.alert('Already Applied', 'You have already applied to this job');
+                                return;
+                            }
+
+                            await jobsApi.applyForJob(jobId);
+                            Alert.alert('Success', 'Application submitted successfully!');
+                        } catch (error: any) {
+                            console.error('Apply error:', error);
+                            Alert.alert('Error', error.message || 'Failed to apply for job');
+                        }
+                    },
                 },
             ]
         );
@@ -97,13 +159,15 @@ const JobDetailScreen: React.FC<Props> = ({ navigation, route }) => {
                         <Ionicons name="business" size={40} color={colors.primary} />
                     </View>
                     <View style={styles.companyInfo}>
-                        <Text style={[styles.companyName, { color: colors.text }]}>{job.company.name}</Text>
-                        <View style={styles.companyRating}>
-                            <Ionicons name="star" size={16} color="#F59E0B" />
-                            <Text style={[styles.ratingText, { color: colors.textSecondary }]}>
-                                {job.company.ratings.overall.toFixed(1)} ({job.company.size})
-                            </Text>
-                        </View>
+                        <Text style={[styles.companyName, { color: colors.text }]}>{getCompanyName()}</Text>
+                        {typeof job.company === 'object' && job.company?.ratings && (
+                            <View style={styles.companyRating}>
+                                <Ionicons name="star" size={16} color="#F59E0B" />
+                                <Text style={[styles.ratingText, { color: colors.textSecondary }]}>
+                                    {job.company.ratings.overall?.toFixed(1) || 'N/A'} ({job.company.size || 'N/A'})
+                                </Text>
+                            </View>
+                        )}
                     </View>
                 </View>
 
@@ -123,36 +187,40 @@ const JobDetailScreen: React.FC<Props> = ({ navigation, route }) => {
                     <View style={styles.infoRow}>
                         <Ionicons name="location" size={20} color={colors.primary} />
                         <Text style={[styles.infoText, { color: colors.text }]}>
-                            {job.location.city}, {job.location.state}
+                            {getLocation()}
                         </Text>
                     </View>
                     <View style={styles.infoRow}>
                         <Ionicons name="cash" size={20} color={colors.primary} />
                         <Text style={[styles.infoText, { color: colors.text }]}>
-                            {formatSalary(job.salary.min, job.salary.max)} per year
+                            {getSalary()}
                         </Text>
                     </View>
                     <View style={styles.infoRow}>
                         <Ionicons name="briefcase" size={20} color={colors.primary} />
                         <Text style={[styles.infoText, { color: colors.text }]}>
-                            {job.experience.min}-{job.experience.max} years
+                            {getExperience()}
                         </Text>
                     </View>
                     <View style={styles.infoRow}>
                         <Ionicons name="time" size={20} color={colors.primary} />
-                        <Text style={[styles.infoText, { color: colors.text }]}>{formatPostedDate(job.postedDate)}</Text>
+                        <Text style={[styles.infoText, { color: colors.text }]}>{formatPostedDate(job.postedDate || job.createdAt)}</Text>
                     </View>
                 </View>
 
                 {/* Tags */}
                 <View style={styles.section}>
                     <View style={styles.tags}>
-                        <View style={[styles.tag, { backgroundColor: colors.primary + '20' }]}>
-                            <Text style={[styles.tagText, { color: colors.primary }]}>{job.workMode}</Text>
-                        </View>
-                        <View style={[styles.tag, { backgroundColor: colors.border }]}>
-                            <Text style={[styles.tagText, { color: colors.textSecondary }]}>{job.jobType}</Text>
-                        </View>
+                        {(job.workMode || job.type) && (
+                            <View style={[styles.tag, { backgroundColor: colors.primary + '20' }]}>
+                                <Text style={[styles.tagText, { color: colors.primary }]}>{job.workMode || job.type}</Text>
+                            </View>
+                        )}
+                        {(job.jobType || job.level) && (
+                            <View style={[styles.tag, { backgroundColor: colors.border }]}>
+                                <Text style={[styles.tagText, { color: colors.textSecondary }]}>{job.jobType || job.level}</Text>
+                            </View>
+                        )}
                         {job.featured && (
                             <View style={[styles.tag, { backgroundColor: '#F59E0B20' }]}>
                                 <Ionicons name="star" size={14} color="#F59E0B" />
@@ -207,67 +275,75 @@ const JobDetailScreen: React.FC<Props> = ({ navigation, route }) => {
                 </View>
 
                 {/* Requirements */}
-                <View style={styles.section}>
-                    <Text style={[styles.sectionTitle, { color: colors.text }]}>Requirements</Text>
-                    {job.requirements.map((req, index) => (
-                        <View key={index} style={styles.listItem}>
-                            <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
-                            <Text style={[styles.listText, { color: colors.textSecondary }]}>{req}</Text>
-                        </View>
-                    ))}
-                </View>
-
-                {/* Responsibilities */}
-                <View style={styles.section}>
-                    <Text style={[styles.sectionTitle, { color: colors.text }]}>Responsibilities</Text>
-                    {job.responsibilities.map((resp, index) => (
-                        <View key={index} style={styles.listItem}>
-                            <Ionicons name="arrow-forward-circle" size={20} color={colors.primary} />
-                            <Text style={[styles.listText, { color: colors.textSecondary }]}>{resp}</Text>
-                        </View>
-                    ))}
-                </View>
-
-                {/* Benefits */}
-                <View style={styles.section}>
-                    <Text style={[styles.sectionTitle, { color: colors.text }]}>Benefits</Text>
-                    <View style={styles.benefitsGrid}>
-                        {job.benefits.map((benefit, index) => (
-                            <View key={index} style={[styles.benefitCard, { backgroundColor: colors.surface }]}>
-                                <Ionicons name="gift-outline" size={20} color={colors.primary} />
-                                <Text style={[styles.benefitText, { color: colors.text }]}>{benefit}</Text>
+                {job.requirements && job.requirements.length > 0 && (
+                    <View style={styles.section}>
+                        <Text style={[styles.sectionTitle, { color: colors.text }]}>Requirements</Text>
+                        {job.requirements.map((req: string, index: number) => (
+                            <View key={index} style={styles.listItem}>
+                                <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
+                                <Text style={[styles.listText, { color: colors.textSecondary }]}>{req}</Text>
                             </View>
                         ))}
                     </View>
-                </View>
+                )}
+
+                {/* Responsibilities */}
+                {job.responsibilities && job.responsibilities.length > 0 && (
+                    <View style={styles.section}>
+                        <Text style={[styles.sectionTitle, { color: colors.text }]}>Responsibilities</Text>
+                        {job.responsibilities.map((resp: string, index: number) => (
+                            <View key={index} style={styles.listItem}>
+                                <Ionicons name="arrow-forward-circle" size={20} color={colors.primary} />
+                                <Text style={[styles.listText, { color: colors.textSecondary }]}>{resp}</Text>
+                            </View>
+                        ))}
+                    </View>
+                )}
+
+                {/* Benefits */}
+                {job.benefits && job.benefits.length > 0 && (
+                    <View style={styles.section}>
+                        <Text style={[styles.sectionTitle, { color: colors.text }]}>Benefits</Text>
+                        <View style={styles.benefitsGrid}>
+                            {job.benefits.map((benefit: string, index: number) => (
+                                <View key={index} style={[styles.benefitCard, { backgroundColor: colors.surface }]}>
+                                    <Ionicons name="gift-outline" size={20} color={colors.primary} />
+                                    <Text style={[styles.benefitText, { color: colors.text }]}>{benefit}</Text>
+                                </View>
+                            ))}
+                        </View>
+                    </View>
+                )}
 
                 {/* Company Insights */}
-                <TouchableOpacity
-                    style={[styles.section, { backgroundColor: colors.surface, padding: 16, borderRadius: 16 }]}
-                    onPress={() => navigation?.navigate?.('CompanyDetail', { company: job.company })}
-                >
-                    <View style={styles.companyInsightHeader}>
-                        <Text style={[styles.sectionTitle, { color: colors.text }]}>Company Insights</Text>
-                        <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
-                    </View>
-                    <View style={styles.ratingsGrid}>
-                        <View style={styles.ratingItem}>
-                            <Text style={[styles.ratingLabel, { color: colors.textSecondary }]}>Work-Life</Text>
-                            <Text style={[styles.ratingValue, { color: colors.text }]}>{job.company.ratings.workLife.toFixed(1)}</Text>
+                {typeof job.company === 'object' && job.company?.ratings && (
+                    <TouchableOpacity
+                        style={[styles.section, { backgroundColor: colors.surface, padding: 16, borderRadius: 16 }]}
+                        onPress={() => navigation?.navigate?.('CompanyDetail', { company: job.company })}
+                    >
+                        <View style={styles.companyInsightHeader}>
+                            <Text style={[styles.sectionTitle, { color: colors.text }]}>Company Insights</Text>
+                            <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
                         </View>
-                        <View style={styles.ratingItem}>
-                            <Text style={[styles.ratingLabel, { color: colors.textSecondary }]}>Culture</Text>
-                            <Text style={[styles.ratingValue, { color: colors.text }]}>{job.company.ratings.culture.toFixed(1)}</Text>
+                        <View style={styles.ratingsGrid}>
+                            <View style={styles.ratingItem}>
+                                <Text style={[styles.ratingLabel, { color: colors.textSecondary }]}>Work-Life</Text>
+                                <Text style={[styles.ratingValue, { color: colors.text }]}>{job.company.ratings.workLife?.toFixed(1) || 'N/A'}</Text>
+                            </View>
+                            <View style={styles.ratingItem}>
+                                <Text style={[styles.ratingLabel, { color: colors.textSecondary }]}>Culture</Text>
+                                <Text style={[styles.ratingValue, { color: colors.text }]}>{job.company.ratings.culture?.toFixed(1) || 'N/A'}</Text>
+                            </View>
+                            <View style={styles.ratingItem}>
+                                <Text style={[styles.ratingLabel, { color: colors.textSecondary }]}>Growth</Text>
+                                <Text style={[styles.ratingValue, { color: colors.text }]}>{job.company.ratings.growth?.toFixed(1) || 'N/A'}</Text>
+                            </View>
                         </View>
-                        <View style={styles.ratingItem}>
-                            <Text style={[styles.ratingLabel, { color: colors.textSecondary }]}>Growth</Text>
-                            <Text style={[styles.ratingValue, { color: colors.text }]}>{job.company.ratings.growth.toFixed(1)}</Text>
-                        </View>
-                    </View>
-                </TouchableOpacity>
+                    </TouchableOpacity>
+                )}
 
                 {/* Report Scam */}
-                {job.scamScore > 5 && (
+                {job.scamScore && job.scamScore > 5 && (
                     <TouchableOpacity style={styles.reportButton} onPress={handleReportScam}>
                         <Ionicons name="warning-outline" size={16} color="#EF4444" />
                         <Text style={styles.reportText}>Report this job</Text>
@@ -281,7 +357,7 @@ const JobDetailScreen: React.FC<Props> = ({ navigation, route }) => {
             <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
                 <TouchableOpacity
                     style={[styles.secondaryButton, { borderColor: colors.border }]}
-                    onPress={() => navigation?.navigate?.('InterviewPrep', { jobId: job.id })}
+                    onPress={() => navigation?.navigate?.('InterviewPrep', { jobId: job.id || job._id })}
                 >
                     <Ionicons name="school-outline" size={20} color={colors.text} />
                     <Text style={[styles.secondaryButtonText, { color: colors.text }]}>Interview Prep</Text>

@@ -122,12 +122,20 @@ const JobsHomeScreen: React.FC<Props> = ({ navigation }) => {
 
     const handleQuickApply = async (job: any) => {
         try {
+            const jobId = job._id || job.id;
+            
+            if (!jobId) {
+                Alert.alert('Error', 'Job ID not found');
+                console.error('Job ID missing:', job);
+                return;
+            }
+
             // Check if already applied
             const appsResponse = await jobsApi.getUserApplications(1, 1000);
             const alreadyApplied = appsResponse.applications.some(
                 (app: any) => {
                     const appJobId = typeof app.job === 'string' ? app.job : app.job?._id;
-                    return appJobId === job._id;
+                    return appJobId === jobId;
                 }
             );
 
@@ -137,7 +145,8 @@ const JobsHomeScreen: React.FC<Props> = ({ navigation }) => {
             }
 
             // Quick apply without cover letter
-            await jobsApi.applyForJob(job._id);
+            console.log('Applying for job:', jobId);
+            await jobsApi.applyForJob(jobId);
             setApplicationsCount(prev => prev + 1);
             Alert.alert('Success!', 'Application submitted successfully');
         } catch (error: any) {

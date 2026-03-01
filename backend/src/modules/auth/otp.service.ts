@@ -14,11 +14,19 @@ console.log('📧 Email Config:', {
 
 export class OTPService {
   private static transporter = nodemailer.createTransport({
-    service: 'gmail',
+    host: 'smtp.gmail.com',
+    port: 587, // Use port 587 (TLS) instead of 465 (SSL)
+    secure: false, // true for 465, false for other ports
     auth: {
       user: process.env.EMAIL_USER || 'your-email@gmail.com',
       pass: process.env.EMAIL_PASSWORD || 'your-app-password',
     },
+    tls: {
+      rejectUnauthorized: false, // Accept self-signed certificates
+    },
+    connectionTimeout: 5000, // Reduced to 5 seconds
+    greetingTimeout: 5000,
+    socketTimeout: 5000,
   });
 
   // Generate 6-digit OTP
@@ -34,34 +42,40 @@ export class OTPService {
     // Store OTP
     otpStore.set(email, { code: otp, expiresAt });
 
-    console.log(`📧 OTP for ${email}: ${otp} (expires in 10 minutes)`);
+    console.log(`\n${'='.repeat(60)}`);
+    console.log(`📧 OTP GENERATED for ${email}`);
+    console.log(`🔑 CODE: ${otp}`);
+    console.log(`⏰ Expires: ${new Date(expiresAt).toLocaleTimeString()}`);
+    console.log(`${'='.repeat(60)}\n`);
 
-    // Send email (skip in development if email not configured)
+    // Try to send email (non-blocking for development)
     if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
-      try {
-        await this.transporter.sendMail({
-          from: process.env.EMAIL_USER,
-          to: email,
-          subject: 'Linsta - Email Verification Code',
-          html: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-              <h2 style="color: #405DE6;">Linsta Email Verification</h2>
-              <p>Your verification code is:</p>
-              <h1 style="background: #f5f5f5; padding: 20px; text-align: center; letter-spacing: 5px; color: #405DE6;">
-                ${otp}
-              </h1>
-              <p>This code will expire in 10 minutes.</p>
-              <p>If you didn't request this code, please ignore this email.</p>
-            </div>
-          `,
-        });
-        console.log(`✅ OTP email sent to ${email}`);
-      } catch (error) {
-        console.error('❌ Failed to send email:', error);
-        // Don't throw error, just log it for development
-      }
+      // Send email asynchronously without blocking
+      this.transporter.sendMail({
+        from: `"Linsta" <${process.env.EMAIL_USER}>`,
+        to: email,
+        subject: 'Linsta - Email Verification Code',
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #405DE6;">Linsta Email Verification</h2>
+            <p>Your verification code is:</p>
+            <h1 style="background: #f5f5f5; padding: 20px; text-align: center; letter-spacing: 5px; color: #405DE6;">
+              ${otp}
+            </h1>
+            <p>This code will expire in 10 minutes.</p>
+            <p>If you didn't request this code, please ignore this email.</p>
+          </div>
+        `,
+      })
+      .then(() => {
+        console.log(`✅ Email sent successfully to ${email}`);
+      })
+      .catch((error) => {
+        console.log(`⚠️ Email sending failed (Network/Firewall issue)`);
+        console.log(`💡 Using console OTP for development - Check code above ⬆️`);
+      });
     } else {
-      console.log('⚠️ Email not configured. OTP logged to console only.');
+      console.log('⚠️ Email not configured. Using console OTP only.');
     }
   }
 

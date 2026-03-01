@@ -169,13 +169,26 @@ router.post("/profile/cover", authMiddleware, upload.single('coverImage'), async
   try {
     const userId = req.userId;
 
+    console.log('📤 Cover image upload request received');
+    console.log('👤 User ID:', userId);
+    console.log('📁 File received:', req.file ? 'Yes' : 'No');
+
     if (!req.file) {
+      console.error('❌ No image file provided');
       res.status(400).json({ error: "No image file provided" });
       return;
     }
 
+    console.log('📦 File details:', {
+      originalname: req.file.originalname,
+      mimetype: req.file.mimetype,
+      size: req.file.size,
+    });
+
     // Upload to Cloudinary
+    console.log('☁️  Uploading to Cloudinary...');
     const imageUrl = await uploadProfileImage(req.file.buffer);
+    console.log('✅ Cloudinary upload successful:', imageUrl);
 
     // Update profile with cover image URL
     const profile = await UserProfile.findOneAndUpdate(
@@ -187,6 +200,8 @@ router.post("/profile/cover", authMiddleware, upload.single('coverImage'), async
     // Fetch user data
     const user = await User.findById(userId).select("-password");
 
+    console.log('✅ Cover image uploaded successfully');
+
     res.status(200).json({
       user: {
         id: user?._id,
@@ -197,7 +212,7 @@ router.post("/profile/cover", authMiddleware, upload.single('coverImage'), async
       profile,
     });
   } catch (error: any) {
-    console.error('Cover image upload error:', error);
+    console.error('❌ Cover image upload error:', error);
     res.status(500).json({ error: error.message || 'Failed to upload cover image' });
   }
 });

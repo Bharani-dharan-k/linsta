@@ -138,6 +138,25 @@ export class JobsController {
       const { jobId } = req.params;
       const { coverLetter, resume } = req.body;
 
+      // Validate userId and jobId
+      if (!userId) {
+        res.status(401).json({
+          success: false,
+          error: 'User ID not found. Please log in again.',
+        });
+        return;
+      }
+
+      if (!jobId) {
+        res.status(400).json({
+          success: false,
+          error: 'Job ID is required',
+        });
+        return;
+      }
+
+      console.log(`📝 Job application: User ${userId} applying for job ${jobId}`);
+
       const application = await jobsService.applyForJob(jobId, userId, {
         coverLetter,
         resume,

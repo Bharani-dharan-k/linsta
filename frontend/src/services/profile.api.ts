@@ -146,145 +146,105 @@ export const profileApi = {
 
   // Upload profile image
   uploadProfileImage: async (imageUri: string): Promise<UserProfileResponse> => {
-    console.log('📱 Uploading profile image...', imageUri);
+    try {
+      console.log('📱 Uploading profile image...', imageUri);
 
-    return new Promise(async (resolve, reject) => {
-      try {
-        const apiUrl = await getApiUrl();
-        const authHeader = await getAuthHeader();
+      const apiUrl = await getApiUrl();
+      const authHeader = await getAuthHeader();
 
-        // Create FormData
-        const formData = new FormData();
+      // Create FormData
+      const formData = new FormData();
 
-        // Get file extension and create proper filename
-        const uriParts = imageUri.split('.');
-        const fileType = uriParts[uriParts.length - 1];
+      // Get filename and type
+      const filename = imageUri.split('/').pop() || 'profile.jpg';
+      const match = /\.(\w+)$/.exec(filename);
+      const type = match ? `image/${match[1]}` : 'image/jpeg';
 
-        // Create file object for React Native
-        const file = {
-          uri: imageUri,
-          name: `profile.${fileType}`,
-          type: `image/${fileType}`,
-        };
+      // Create file object for React Native
+      const file = {
+        uri: imageUri,
+        name: filename,
+        type,
+      };
 
-        console.log('📤 Uploading file:', file);
+      console.log('📤 Uploading file:', file);
 
-        // Append image to FormData - React Native format
-        formData.append('profileImage', file as any);
+      // Append image to FormData - React Native format
+      formData.append('profileImage', file as any);
 
-        // Use XMLHttpRequest for better React Native compatibility
-        const xhr = new XMLHttpRequest();
+      // Use fetch API for React Native compatibility
+      const response = await fetch(`${apiUrl}/api/users/profile/image`, {
+        method: 'POST',
+        headers: {
+          'Authorization': authHeader.Authorization || '',
+        },
+        body: formData,
+      });
 
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              const data = JSON.parse(xhr.responseText);
-              console.log('✅ Profile image uploaded successfully');
-              resolve(data);
-            } catch (error) {
-              reject(new Error('Failed to parse response'));
-            }
-          } else {
-            try {
-              const error = JSON.parse(xhr.responseText);
-              console.error('❌ Upload profile image error:', error);
-              reject(new Error(error.error || 'Failed to upload profile image'));
-            } catch {
-              reject(new Error(`Upload failed with status ${xhr.status}`));
-            }
-          }
-        };
-
-        xhr.onerror = () => {
-          console.error('❌ Network error during upload');
-          reject(new Error('Network error during upload'));
-        };
-
-        xhr.open('POST', `${apiUrl}/api/users/profile/image`);
-
-        // Set auth header
-        if (authHeader.Authorization) {
-          xhr.setRequestHeader('Authorization', authHeader.Authorization);
-        }
-
-        // Don't set Content-Type - let XMLHttpRequest set it with boundary
-        xhr.send(formData);
-      } catch (error: any) {
-        console.error('❌ Upload profile image error:', error);
-        reject(error);
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: 'Upload failed' }));
+        console.error('❌ Upload profile image error:', errorData);
+        throw new Error(errorData.error || 'Failed to upload profile image');
       }
-    });
+
+      const data = await response.json();
+      console.log('✅ Profile image uploaded successfully');
+      return data;
+    } catch (error: any) {
+      console.error('❌ Upload profile image error:', error);
+      throw error;
+    }
   },
 
   // Upload cover image
   uploadCoverImage: async (imageUri: string): Promise<UserProfileResponse> => {
-    console.log('📱 Uploading cover image...', imageUri);
+    try {
+      console.log('📱 Uploading cover image...', imageUri);
 
-    return new Promise(async (resolve, reject) => {
-      try {
-        const apiUrl = await getApiUrl();
-        const authHeader = await getAuthHeader();
+      const apiUrl = await getApiUrl();
+      const authHeader = await getAuthHeader();
 
-        // Create FormData
-        const formData = new FormData();
+      // Create FormData
+      const formData = new FormData();
 
-        // Get file extension and create proper filename
-        const uriParts = imageUri.split('.');
-        const fileType = uriParts[uriParts.length - 1];
+      // Get filename and type
+      const filename = imageUri.split('/').pop() || 'cover.jpg';
+      const match = /\.(\w+)$/.exec(filename);
+      const type = match ? `image/${match[1]}` : 'image/jpeg';
 
-        // Create file object for React Native
-        const file = {
-          uri: imageUri,
-          name: `cover.${fileType}`,
-          type: `image/${fileType}`,
-        };
+      // Create file object for React Native
+      const file = {
+        uri: imageUri,
+        name: filename,
+        type,
+      };
 
-        console.log('📤 Uploading cover file:', file);
+      console.log('📤 Uploading cover file:', file);
 
-        // Append image to FormData - React Native format
-        formData.append('coverImage', file as any);
+      // Append image to FormData - React Native format
+      formData.append('coverImage', file as any);
 
-        // Use XMLHttpRequest for better React Native compatibility
-        const xhr = new XMLHttpRequest();
+      // Use fetch API for React Native compatibility
+      const response = await fetch(`${apiUrl}/api/users/profile/cover`, {
+        method: 'POST',
+        headers: {
+          'Authorization': authHeader.Authorization || '',
+        },
+        body: formData,
+      });
 
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              const data = JSON.parse(xhr.responseText);
-              console.log('✅ Cover image uploaded successfully');
-              resolve(data);
-            } catch (error) {
-              reject(new Error('Failed to parse response'));
-            }
-          } else {
-            try {
-              const error = JSON.parse(xhr.responseText);
-              console.error('❌ Upload cover image error:', error);
-              reject(new Error(error.error || 'Failed to upload cover image'));
-            } catch {
-              reject(new Error(`Upload failed with status ${xhr.status}`));
-            }
-          }
-        };
-
-        xhr.onerror = () => {
-          console.error('❌ Network error during upload');
-          reject(new Error('Network error during upload'));
-        };
-
-        xhr.open('POST', `${apiUrl}/api/users/profile/cover`);
-
-        // Set auth header
-        if (authHeader.Authorization) {
-          xhr.setRequestHeader('Authorization', authHeader.Authorization);
-        }
-
-        // Don't set Content-Type - let XMLHttpRequest set it with boundary
-        xhr.send(formData);
-      } catch (error: any) {
-        console.error('❌ Upload cover image error:', error);
-        reject(error);
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: 'Upload failed' }));
+        console.error('❌ Upload cover image error:', errorData);
+        throw new Error(errorData.error || 'Failed to upload cover image');
       }
-    });
+
+      const data = await response.json();
+      console.log('✅ Cover image uploaded successfully');
+      return data;
+    } catch (error: any) {
+      console.error('❌ Upload cover image error:', error);
+      throw error;
+    }
   },
 };

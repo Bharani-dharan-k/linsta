@@ -170,11 +170,13 @@ const ProfileScreen = ({ navigation }: any) => {
 
     if (!result.canceled && result.assets[0]) {
       try {
+        console.log('📤 Starting cover image upload...');
         await profileApi.uploadCoverImage(result.assets[0].uri);
         await loadProfile();
-        Alert.alert('Success', 'Cover image updated');
-      } catch (error) {
-        Alert.alert('Error', 'Failed to upload cover image');
+        Alert.alert('Success', 'Cover image uploaded successfully');
+      } catch (error: any) {
+        console.error('❌ Cover image upload failed:', error);
+        Alert.alert('Error', error.message || 'Failed to upload cover image');
       }
     }
   };
@@ -195,11 +197,13 @@ const ProfileScreen = ({ navigation }: any) => {
 
     if (!result.canceled && result.assets[0]) {
       try {
+        console.log('📤 Starting profile image upload...');
         await profileApi.uploadProfileImage(result.assets[0].uri);
         await loadProfile();
-        Alert.alert('Success', 'Profile image updated');
-      } catch (error) {
-        Alert.alert('Error', 'Failed to upload profile image');
+        Alert.alert('Success', 'Profile image uploaded successfully');
+      } catch (error: any) {
+        console.error('❌ Profile image upload failed:', error);
+        Alert.alert('Error', error.message || 'Failed to upload profile image');
       }
     }
   };

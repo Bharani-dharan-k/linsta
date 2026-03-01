@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import * as resumeApi from '../../services/resume.api';
+import { downloadResumePDF } from '../../utils/resumeUtils';
 
 interface Props {
     navigation?: any;
@@ -98,6 +99,54 @@ const ResumeBuilderHome: React.FC<Props> = ({ navigation }) => {
         if (score >= 75) return '#3B82F6';
         if (score >= 60) return '#F59E0B';
         return '#EF4444';
+    };
+
+    const handleExportResume = async (resume: resumeApi.Resume) => {
+        try {
+            // Format resume data for PDF export
+            const resumeData = {
+                title: resume.title,
+                personalInfo: {
+                    name: resume.personalInfo?.fullName || '',
+                    email: resume.personalInfo?.email || '',
+                    phone: resume.personalInfo?.phone || '',
+                    location: resume.personalInfo?.location || '',
+                    summary: resume.summary || '',
+                },
+                experience: (resume.experience || []).map((exp: any) => ({
+                    role: exp.position || exp.role,
+                    company: exp.company,
+                    location: exp.location || '',
+                    startDate: exp.startDate,
+                    endDate: exp.endDate,
+                    current: exp.current || false,
+                    description: exp.description ? [exp.description] : [],
+                })),
+                education: (resume.education || []).map((edu: any) => ({
+                    institution: edu.institution,
+                    degree: edu.degree,
+                    field: edu.field || '',
+                    location: edu.location || '',
+                    startDate: edu.startDate,
+                    endDate: edu.endDate,
+                    current: edu.current || false,
+                    gpa: edu.gpa || '',
+                })),
+                skills: resume.skills || [],
+                template: 'professional',
+            };
+
+            const success = await downloadResumePDF(resumeData, 'professional');
+            
+            if (success) {
+                Alert.alert('Success', 'Resume PDF generated and ready to share!');
+            } else {
+                Alert.alert('Error', 'Failed to generate PDF. Please try again.');
+            }
+        } catch (error) {
+            console.error('Failed to export resume:', error);
+            Alert.alert('Error', 'Failed to export resume. Please try again.');
+        }
     };
 
     return (
@@ -260,7 +309,7 @@ const ResumeBuilderHome: React.FC<Props> = ({ navigation }) => {
                                             </TouchableOpacity>
                                             <TouchableOpacity 
                                                 style={[styles.actionBtn, styles.primaryBtn, { backgroundColor: colors.primary }]}
-                                                onPress={() => Alert.alert('Export', 'Export feature coming soon!')}
+                                                onPress={() => handleExportResume(resume)}
                                             >
                                                 <Ionicons name="download-outline" size={18} color="#FFFFFF" />
                                                 <Text style={styles.primaryBtnText}>Export</Text>
